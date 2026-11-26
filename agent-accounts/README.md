@@ -35,6 +35,11 @@ Get-AgentAccount
 
 `LoggedIn` 이 `False` 면 아직 로그인 전이다. `Missing` 에 이름이 있으면 공유 링크가 빠진 것이다: `Add-AgentAccount <cli> <계정>` 을 다시 실행하면 채워진다.
 
+`NotLinked` 에 이름이 있으면 그 항목이 링크가 아닌 진짜 파일·폴더(복사본)다. 기본 계정과 끊겨 있어 고쳐도 서로 반영되지 않는다. `Add-AgentAccount` 를 다시 실행해도 저절로 고쳐지지 않고 경고만 낸다. 고치는 법:
+
+1. 그 항목을 다른 곳으로 옮겨 백업한다. 기본 계정에 없는 내용이 있으면 기본 계정 쪽으로 옮겨 둔다.
+2. `Add-AgentAccount <cli> <계정>` 을 다시 실행한다. 링크로 다시 만들어진다.
+
 ## 계정 제거
 
 1. `accounts.psd1` 의 `Accounts` 에서 이름을 지운다.
