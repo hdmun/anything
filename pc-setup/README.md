@@ -44,14 +44,14 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 ### 에이전트 폴더
 
-셋업은 **에이전트 폴더**(Claude Code·Codex·agy 설정 폴더, agent-accounts 계정 폴더)를 건드리지 않는다([에이전트 설정 디렉터리 경계 정하기](https://github.com/hdmun/anything/issues/64)).
+셋업은 **에이전트 폴더**를 건드리지 않는다. 뜻과 예외는 [CONTEXT.md](CONTEXT.md) 에 있다([에이전트 설정 디렉터리 경계 정하기](https://github.com/hdmun/anything/issues/64)).
 
 - [ ] agent-accounts: `$PROFILE` 에 dot-source 한 줄을 넣는다 → [agent-accounts/README.md](../agent-accounts/README.md)
-- [ ] 전역 규칙: 셋업이 저장소 도구 `agent-rules` 로 맞춘다(에이전트 폴더 경계의 예외). 끝 요약에 `할 일` 이 나오면 그 파일 내용을 `agent-rules/global/` 로 옮긴 뒤 `pwsh -NoProfile -File agent-rules/install.ps1 -Force` 를 실행한다 → [agent-rules/README.md](../agent-rules/README.md)
-- [ ] 직접 만든 스킬: 셋업이 저장소 도구 `agent-skills` 로 `~/.claude/skills`·`~/.agents/skills` 에 복사한다(에이전트 폴더 경계의 예외). 끝 요약에 `할 일` 이 나오면 손으로 고친 내용을 `agent-skills/<묶음>/<스킬>/` 로 옮긴 뒤 `pwsh -NoProfile -File agent-skills/install.ps1 -Force` 를 실행한다 → [agent-skills/README.md](../agent-skills/README.md)
+- [ ] 전역 규칙(agent-rules): 끝 요약에 `할 일` 이 나오면 → [agent-rules/README.md](../agent-rules/README.md)
+- [ ] 직접 만든 스킬(agent-skills): 끝 요약에 `할 일` 이 나오면 → [agent-skills/README.md](../agent-skills/README.md)
 - [ ] relay 플러그인: 설정 폴더마다 마켓플레이스 추가와 설치를 실행한다 → [plugins/relay/README.md](../plugins/relay/README.md)
 - [ ] Codex `~/.codex/config.toml`: relay 사전 조건 키 두 개(`check_for_update_on_startup = false`, `[tui] terminal_title`)는 [plugins/relay/README.md](../plugins/relay/README.md) 에 적힌 값을 따른다.
-- [ ] statusline: 셋업이 저장소 도구 `claude-statusline`·`agy-statusline`·`codex-statusline` 으로 맞춘다(에이전트 폴더 경계의 예외). Codex 는 처음 한 번 TUI 를 재시작해 상태 줄이 나오는지 본다 → [codex-statusline/README.md](../codex-statusline/README.md)
+- [ ] statusline: 셋업이 저장소 도구로 맞춘다(에이전트 폴더의 예외). Codex 는 처음 한 번 TUI 를 재시작해 상태 줄이 나오는지 본다 → [codex-statusline/README.md](../codex-statusline/README.md)
 - [ ] fluent-korean 출력 스타일: Claude Code 설정 폴더마다 `/plugin marketplace add snflkd/fluent-korean` 과 `/plugin install fluent-korean@fluent-korean` 을 실행하고, `/output-style fluent-korean:fluent-korean` 으로 고른다(`settings.json` 에 `"outputStyle": "fluent-korean:fluent-korean"` 이 남는다).
 - [ ] 그 밖의 내용(플러그인·외부 스킬·`settings.json` 의 나머지 키·agy 폴더)은 그 PC 에서 손으로 맞춘다.
 
@@ -72,14 +72,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 `<저장소>\pc-setup` 폴더에서 에이전트를 띄우고 `SETUP.md 를 읽고 셋업해` 라고 친다. 어느 권한 모드로 열어도 된다. 자동 승인 모드가 아니면 에이전트 도구가 명령마다 묻는다.
 
 - 확인만 하려면 셋업이 보여 주는 **계획**에서 중단한다.
-
-| 결과 말 | 뜻 |
-|---|---|
-| `그대로` | 이미 선언과 같다 |
-| `바꿈` | 선언대로 바꿨다 |
-| `할 일` | 사람이 처리해야 할 일이 있다 |
-| `실패` | 적용이나 확인에 실패했다 |
-
+- 결과 말의 뜻은 [SETUP.md](SETUP.md) 「결과 말」에 있다.
 - 앱 업그레이드는 셋업 밖에서 한다(`winget upgrade`, `scoop update`, `pnpm update -g`, 앱 자체 업데이트).
 
 ## 선언
