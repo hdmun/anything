@@ -158,6 +158,24 @@ class Doctor(unittest.TestCase):
         self.assertEqual(c["status"], "warn")
         self.assertIn("git commit", c["detail"])
         self.assertIn("powershell", c["detail"])
+        self.assertIn("command(git commit) 제거", c["fix"])
+        self.assertIn("command(powershell)", c["fix"])
+
+    def test_agy_powershell_only_does_not_ask_git_commit_removal(self):
+        # 사용자가 command(git commit) 을 이미 뺐는데도 "git commit 제거"로 안내하면 한 일을 다시 하라는 말로 읽힌다
+        s = {"trustedWorkspaces": [], "permissions": {"allow": ["command(powershell)"]}}
+        c = by_name(doctor.evaluate(facts(agy_settings=s)))["agy-permissions"]
+        self.assertEqual(c["status"], "warn")
+        self.assertIn("PowerShell 로 git commit", c["detail"])
+        self.assertNotIn("git commit) 제거", c["fix"])
+        self.assertIn("commit-guard", c["fix"])
+
+    def test_agy_git_commit_only_omits_powershell_note(self):
+        s = {"trustedWorkspaces": [], "permissions": {"allow": ["command(git commit)"]}}
+        c = by_name(doctor.evaluate(facts(agy_settings=s)))["agy-permissions"]
+        self.assertEqual(c["status"], "warn")
+        self.assertIn("command(git commit) 제거", c["fix"])
+        self.assertNotIn("powershell", c["fix"])
 
     def test_stale_session_plugin_fails(self):
         # 실측(T-007): 1.2.3 이 설치된 뒤에도 세션은 1.2.0 절차(단독 agy)로 진행했다
