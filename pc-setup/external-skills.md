@@ -25,7 +25,7 @@
 | 외부 스킬 | 저장소 | 방법 | 에이전트 | 플러그인 | 왜 |
 |---|---|---|---|---|---|
 | mattpocock skills | `mattpocock/skills` | npx | Claude Code·Codex·Antigravity | | 저장소의 스킬 전부를 세 에이전트에 같이 쓴다 |
-| im-not-ai (Codex·Antigravity) | `epoko77-ai/im-not-ai` | npx | Codex·Antigravity | | 한국어 윤문 스킬 |
+| im-not-ai (Antigravity) | `epoko77-ai/im-not-ai` | npx | Antigravity | | 한국어 윤문 스킬. Codex 는 Codex 전용 판을 써야 해서 셋업에서 빼고 [README.md](README.md) 의 안내로 사람이 설치한다 |
 | im-not-ai (Claude) | `epoko77-ai/im-not-ai` | Claude 플러그인 | Claude Code | `humanize-korean@im-not-ai` | 서브에이전트 9개(`agents/`)를 쓰는 다중 호출 경로는 플러그인으로만 들어온다 |
 | fluent-korean | `snflkd/fluent-korean` | Claude 플러그인 | Claude Code | `fluent-korean@fluent-korean` | Claude Code 출력 스타일 |
 
