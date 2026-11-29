@@ -1,6 +1,6 @@
 # pc-setup
 
-Windows 11 집 PC 를 **선언**대로(앱·설정 파일·Windows 설정·저장소 도구) 맞추는 **셋업** 도구다. **개발툴**은 설치하지 않고 확인만 해서, 없으면 설치 안내를 `할 일` 로 알린다. 셋업은 에이전트 CLI(Claude Code·agy·Codex)가 [SETUP.md](SETUP.md) 를 읽고 진행한다. 여러 번 돌려도 결과가 같고(멱등), 선언에 없는 것은 보지도 알리지도 지우지도 않는다. 용어는 [CONTEXT.md](CONTEXT.md) 를 따른다.
+Windows 11 집 PC 를 **선언**대로(앱·외부 스킬·설정 파일·Windows 설정·저장소 도구) 맞추는 **셋업** 도구다. **개발툴**은 설치하지 않고 확인만 해서, 없으면 설치 안내를 `할 일` 로 알린다. 셋업은 에이전트 CLI(Claude Code·agy·Codex)가 [SETUP.md](SETUP.md) 를 읽고 진행한다. 여러 번 돌려도 결과가 같고(멱등), 선언에 없는 것은 보지도 알리지도 지우지도 않는다. 용어는 [CONTEXT.md](CONTEXT.md) 를 따른다.
 
 ## 새 PC
 
@@ -52,8 +52,9 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 - [ ] relay 플러그인: 설정 폴더마다 마켓플레이스 추가와 설치를 실행한다 → [plugins/relay/README.md](../plugins/relay/README.md)
 - [ ] Codex `~/.codex/config.toml`: relay 사전 조건 키 두 개(`check_for_update_on_startup = false`, `[tui] terminal_title`)는 [plugins/relay/README.md](../plugins/relay/README.md) 에 적힌 값을 따른다.
 - [ ] statusline: 셋업이 저장소 도구로 맞춘다(에이전트 폴더의 예외). Codex 는 처음 한 번 TUI 를 재시작해 상태 줄이 나오는지 본다 → [codex-statusline/README.md](../codex-statusline/README.md)
-- [ ] fluent-korean 출력 스타일: Claude Code 설정 폴더마다 `/plugin marketplace add snflkd/fluent-korean` 과 `/plugin install fluent-korean@fluent-korean` 을 실행하고, `/output-style fluent-korean:fluent-korean` 으로 고른다(`settings.json` 에 `"outputStyle": "fluent-korean:fluent-korean"` 이 남는다).
-- [ ] 그 밖의 내용(플러그인·외부 스킬·`settings.json` 의 나머지 키·agy 폴더)은 그 PC 에서 손으로 맞춘다.
+- [ ] 외부 스킬의 Claude 플러그인(im-not-ai·fluent-korean): 끝 요약에 `할 일` 이 나오면 그 명령을 실행한다 → [external-skills.md](external-skills.md)
+- [ ] pstack: 쓸 프로젝트 폴더에서 `npx skills add backnotprop/pstack` 을 실행해 필요한 스킬만 고른다(`-g` 없이 그 프로젝트에 설치한다).
+- [ ] 그 밖의 내용(선언에 없는 플러그인·`settings.json` 의 나머지 키·agy 폴더)은 그 PC 에서 손으로 맞춘다.
 
 ### Flutter
 
@@ -81,6 +82,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 |---|---|
 | [windows-settings.md](windows-settings.md) | **Windows 설정** 목록 |
 | [apps.md](apps.md) | **원천**별 앱·**런타임**·전역 도구 목록 |
+| [external-skills.md](external-skills.md) | **외부 스킬** 목록(npx 설치·Claude 플러그인 확인) |
 | [config-files.md](config-files.md) | **설정 파일** 목록(링크·GitInclude) |
 | [repo-tools.md](repo-tools.md) | **저장소 도구** 목록 |
 | [dev-tools.md](dev-tools.md) | **개발툴** 목록(**확인 전용 선언**. 셋업은 설치하지 않는다) |
