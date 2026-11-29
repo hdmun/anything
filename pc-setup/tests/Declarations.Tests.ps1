@@ -60,7 +60,7 @@ Describe '선언 md 5개' {
         @{ File = 'config-files.md'; Columns = @('설정 파일', '원래 자리', '거는 방법', '저장소 정본') }
         @{ File = 'windows-settings.md'; Columns = @('설정', '원하는 상태', '승격', '왜') }
         @{ File = 'repo-tools.md'; Columns = @('도구', '저장소 위치', '승격') }
-        @{ File = 'dev-tools.md'; Columns = @('개발툴', '원천', '원천 힌트', '설치 안내') }
+        @{ File = 'dev-tools.md'; Columns = @('개발툴', '원천', '원천 힌트', '범위', '설치 안내') }
     ) {
         $path = Join-Path $script:pcSetupDir $File
         Test-Path -LiteralPath $path -PathType Leaf | Should -BeTrue

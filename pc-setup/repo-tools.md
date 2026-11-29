@@ -8,14 +8,10 @@
   - 확인: `pwsh -NoProfile -File <위치>/install.ps1 -Check` (읽기만 하므로 계획 승인 전에 실행해도 된다)
   - 맞춤: `pwsh -NoProfile -File <위치>/install.ps1`
   - `<위치>` 는 저장소 위치 칸의 경로를 저장소 폴더 기준 절대 경로로 바꾼 것이다.
-- **출력 읽기**: 출력 한 줄을 다음처럼 읽는다.
-  - `그대로` → `그대로`
-  - `다름 (…)` → 계획의 맞출 항목
-  - `바꿈` → `바꿈` (승격 단계 로그에서만 쓴다)
-  - `할 일: …` → `할 일`
-  - `실패: …` → `실패`
+  - 출력 읽는 법은 [SETUP.md](SETUP.md) 「지킬 규칙」 4 를 따른다.
+- **`할 일` 출력**: `install.ps1` 이 `할 일: …` 을 출력하면 그 줄을 그대로 끝 요약의 `할 일:` 에 옮긴다.
 - **일반 권한 도구**(승격 칸이 비어 있음): 확인 단계에서 `-Check` 를 실행한다. 계획 승인 뒤 `install.ps1` 로 맞추고, 다시 `-Check` 를 실행해 그 출력으로 `바꿈`/`실패` 를 정한다(`그대로`가 나오면 `바꿈`).
-- **승격 도구**(승격 칸이 `필요`): `-Check` 에도 관리자 권한이 필요하다. 그래서 일반 권한으로 확인하지 않고, 항상 **승격 단계**의 스크립트에 `install.ps1` 실행을 넣는다(멱등이라 상태가 맞으면 `그대로`를 출력한다). 그 출력 한 줄을 로그 파일에 남기고, 에이전트는 그 줄을 위 규칙대로 결과 말로 쓴다. `바꿈`은 로그의 줄이 `바꿈`일 때다.
+- **승격 도구**(승격 칸이 `필요`): `-Check` 에도 관리자 권한이 필요하다. 그래서 일반 권한으로 확인하지 않고, 항상 **승격 단계**의 스크립트에 `install.ps1` 실행을 넣는다(멱등이라 상태가 맞으면 `그대로`를 출력한다). 그 출력 한 줄을 로그 파일에 남기고, 에이전트는 그 줄로 결과 말을 정한다. `바꿈`은 로그의 줄이 `바꿈`일 때다.
   - 계획에는 승격 단계 목록에 "<도구>: 승격 안에서 확인하고 맞춤 (UAC 1회 필요)" 한 줄로 보여 준다. "확인 못 함" 줄과 구분한다.
   - 이 때문에 승격 도구가 선언에 있는 한, 셋업을 실행할 때마다 UAC 를 1회 묻는다.
 
@@ -33,17 +29,17 @@
 
 ## rdp-notify
 
-- 설정 파일(env)이 없으면 `install.ps1` 이 `할 일: …` 을 출력한다. 그 줄을 그대로 끝 요약의 `할 일:` 에 옮긴다. env 파일은 사람이 만든다([../rdp-notify/README.md](../rdp-notify/README.md)).
+- 설정 파일(env)이 없으면 `할 일` 을 출력한다. env 파일은 사람이 만든다([../rdp-notify/README.md](../rdp-notify/README.md)).
 
 ## agent-rules
 
-- 사용자 전역 규칙 파일(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`)을 만든다. 생성 표시가 없는 파일이 있으면 `install.ps1` 이 `할 일: …` 을 출력한다. 그 줄을 그대로 끝 요약의 `할 일:` 에 옮긴다. `-Force` 실행은 사람이 내용을 옮긴 뒤 한다([../agent-rules/README.md](../agent-rules/README.md)).
+- 사용자 전역 규칙 파일(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`)을 만든다(**에이전트 폴더**의 예외, [CONTEXT.md](CONTEXT.md)). 생성 표시가 없는 파일이 있으면 `할 일` 을 출력한다. `-Force` 실행은 사람이 내용을 옮긴 뒤 한다([../agent-rules/README.md](../agent-rules/README.md)).
 
 ## agent-skills
 
-- 직접 만든 스킬을 `~/.claude/skills`·`~/.agents/skills` 로 복사한다(에이전트 폴더 경계의 예외). 생성 표시가 없고 내용이 다른 스킬 폴더가 있으면 `install.ps1` 이 `할 일: …` 을 출력한다. 그 줄을 그대로 끝 요약의 `할 일:` 에 옮긴다. `-Force` 실행은 사람이 내용을 옮긴 뒤 한다([../agent-skills/README.md](../agent-skills/README.md)).
+- 직접 만든 스킬을 `~/.claude/skills`·`~/.agents/skills` 로 복사한다(**에이전트 폴더**의 예외). 생성 표시가 없고 내용이 다른 스킬 폴더가 있으면 `할 일` 을 출력한다. `-Force` 실행은 사람이 내용을 옮긴 뒤 한다([../agent-skills/README.md](../agent-skills/README.md)).
 
 ## statusline (claude·agy·codex)
 
-- 각 에이전트 폴더의 statusline 설정을 저장소 스크립트로 덮어쓴다(에이전트 폴더 경계의 예외). 대상과 바꾸는 키는 각 README 에 있다: [../claude-statusline/README.md](../claude-statusline/README.md), [../agy-statusline/README.md](../agy-statusline/README.md), [../codex-statusline/README.md](../codex-statusline/README.md).
+- 각 에이전트 폴더의 statusline 설정을 저장소 스크립트로 덮어쓴다(**에이전트 폴더**의 예외). 대상과 바꾸는 키는 각 README 에 있다: [../claude-statusline/README.md](../claude-statusline/README.md), [../agy-statusline/README.md](../agy-statusline/README.md), [../codex-statusline/README.md](../codex-statusline/README.md).
 - codex-statusline 은 Python 에 의존한다. [apps.md](apps.md) 의 Python 이 `실패` 면 실행하지 않고 `실패: Python 실패` 로 기록한다.
