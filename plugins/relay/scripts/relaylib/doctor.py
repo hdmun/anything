@@ -70,13 +70,22 @@ def _plugin(running, installed):
 
 def _agy_permissions(settings):
     allow = ((settings or {}).get("permissions") or {}).get("allow") or []
-    risky = [p for p in allow if p in ("command(git commit)", "command(powershell)")]
-    if not risky:
+    git_commit = "command(git commit)" in allow
+    powershell = "command(powershell)" in allow
+    if not (git_commit or powershell):
         return _check("agy-permissions", "ok", "구현자가 직접 커밋할 권한 없음")
+    if not git_commit:
+        # git commit 은 이미 빠졌다. powershell 은 빌드·테스트에 필요해 남겨 둘 수 있으므로 제거를 안내하지 않는다
+        return _check("agy-permissions", "warn",
+                      "agy 가 PowerShell 로 git commit 을 실행할 수 있다: command(powershell)",
+                      "빼면 빌드·테스트 명령이 막힐 수 있다. 남겨 두면 commit-guard 가 귀속 트레일러 없는 커밋을 잡는다")
+    risky = [p for p in ("command(git commit)", "command(powershell)") if p in allow]
+    fix = "~/.gemini/antigravity-cli/settings.json 의 permissions.allow 에서 command(git commit) 제거."
+    if powershell:
+        fix += " command(powershell) 이 남으면 우회 가능 — commit-guard 가 최종 방어선"
     return _check("agy-permissions", "warn",
                   "agy 가 직접 커밋할 수 있다: %s — 귀속 트레일러 없는 커밋이 생긴다(T-004 dd95130)" % ", ".join(risky),
-                  "~/.gemini/antigravity-cli/settings.json 의 permissions.allow 에서 command(git commit) 제거. "
-                  "command(powershell) 이 남으면 우회 가능 — commit-guard 가 최종 방어선")
+                  fix)
 
 
 def _models(f):
