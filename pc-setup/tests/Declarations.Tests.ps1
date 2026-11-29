@@ -54,9 +54,10 @@
     }
 }
 
-Describe '선언 md 5개' {
+Describe '선언 md 6개' {
     It '<File> 에 표가 있고, 모든 표가 정해진 칸을 쓰며 줄마다 칸 수가 같다' -ForEach @(
         @{ File = 'apps.md'; Columns = @('앱', '원천', '원천 힌트', '범위', '버전 줄', '승격', '왜') }
+        @{ File = 'external-skills.md'; Columns = @('외부 스킬', '저장소', '방법', '에이전트', '플러그인', '왜') }
         @{ File = 'config-files.md'; Columns = @('설정 파일', '원래 자리', '거는 방법', '저장소 정본') }
         @{ File = 'windows-settings.md'; Columns = @('설정', '원하는 상태', '승격', '왜') }
         @{ File = 'repo-tools.md'; Columns = @('도구', '저장소 위치', '승격') }
@@ -79,6 +80,7 @@ Describe '선언 md 5개' {
 
     It '<File> 에 http URL 이 없다 (선언에는 "어떻게"를 적지 않는다)' -ForEach @(
         @{ File = 'apps.md' }
+        @{ File = 'external-skills.md' }
         @{ File = 'config-files.md' }
         @{ File = 'windows-settings.md' }
         @{ File = 'repo-tools.md' }
@@ -125,6 +127,7 @@ Describe '셋업 문서의 상대 링크' {
         @{ File = 'SETUP.md' }
         @{ File = 'README.md' }
         @{ File = 'apps.md' }
+        @{ File = 'external-skills.md' }
         @{ File = 'config-files.md' }
         @{ File = 'windows-settings.md' }
         @{ File = 'repo-tools.md' }
