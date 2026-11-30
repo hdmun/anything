@@ -21,6 +21,12 @@ function Get-AgentAccountDir([string]$Cli, [string]$Name) {
     Join-Path (Join-Path $global:AgentAccountsRoot $Cli) $Name
 }
 
+# 항목이 junction·symlink 면 $true. 링크 대신 복사본(진짜 파일·폴더)이면 $false.
+function Test-AgentLink([string]$Path) {
+    $i = Get-Item -Force -LiteralPath $Path -ErrorAction SilentlyContinue
+    return [bool]($i -and $i.LinkType -in 'Junction', 'SymbolicLink')
+}
+
 function Register-AgentAlias([string]$Cli, [string]$Name, [string]$EnvName) {
     $dir = Get-AgentAccountDir $Cli $Name
     $body = @"
@@ -79,7 +85,12 @@ function Add-AgentAccount {
         $from = Join-Path $src $item
         $to = Join-Path $dir $item
         if (-not (Test-Path $from)) { Write-Warning "공유 원본 없음, 건너뜀: $from"; continue }
-        if (Test-Path $to) { continue }
+        if (Test-Path $to) {
+            if (-not (Test-AgentLink $to)) {
+                Write-Warning "링크가 아닌 진짜 파일·폴더라 기본 계정과 공유되지 않는다: $to`n  백업한 뒤 지우고 Add-AgentAccount $Cli $Name 을 다시 실행한다."
+            }
+            continue
+        }
         if ((Get-Item $from).PSIsContainer) {
             New-Item -ItemType Junction -Path $to -Target $from | Out-Null
         } else {
@@ -111,16 +122,20 @@ function Get-AgentAccount {
         $def = $config.Clis[$cli]
         foreach ($name in $config.Accounts[$cli]) {
             $dir = Get-AgentAccountDir $cli $name
-            $broken = @($def.Share | Where-Object {
+            $src = Resolve-AgentPath $def.Default
+            $shared = @($def.Share | Where-Object { Test-Path (Join-Path $src $_) })
+            $broken = @($shared | Where-Object { -not (Test-Path (Join-Path $dir $_)) })
+            $notLinked = @($shared | Where-Object {
                 $p = Join-Path $dir $_
-                (Test-Path (Join-Path (Resolve-AgentPath $def.Default) $_)) -and -not (Test-Path $p)
+                (Test-Path $p) -and -not (Test-AgentLink $p)
             })
             [pscustomobject]@{
-                Alias    = "$cli-$name"
-                Folder   = (Test-Path $dir)
-                LoggedIn = (Test-Path (Join-Path $dir $def.LoginFile))
-                Missing  = $broken -join ', '
-                Path     = $dir
+                Alias     = "$cli-$name"
+                Folder    = (Test-Path $dir)
+                LoggedIn  = (Test-Path (Join-Path $dir $def.LoginFile))
+                Missing   = $broken -join ', '
+                NotLinked = $notLinked -join ', '
+                Path      = $dir
             }
         }
     }
