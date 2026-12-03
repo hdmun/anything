@@ -47,12 +47,12 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 셋업은 **에이전트 폴더**를 건드리지 않는다. 뜻과 예외는 [CONTEXT.md](CONTEXT.md) 에 있다([에이전트 설정 디렉터리 경계 정하기](https://github.com/hdmun/anything/issues/64)).
 
 - [ ] agent-accounts: `$PROFILE` 에 dot-source 한 줄을 넣는다 → [agent-accounts/README.md](../agent-accounts/README.md)
-- [ ] 전역 규칙(agent-rules): 끝 요약에 `할 일` 이 나오면 → [agent-rules/README.md](../agent-rules/README.md)
-- [ ] 직접 만든 스킬(agent-skills): 끝 요약에 `할 일` 이 나오면 → [agent-skills/README.md](../agent-skills/README.md)
+- [ ] 전역 규칙(agent-rules) → [agent-rules/README.md](../agent-rules/README.md)
+- [ ] 직접 만든 스킬(agent-skills) → [agent-skills/README.md](../agent-skills/README.md)
 - [ ] relay 플러그인: 설정 폴더마다 마켓플레이스 추가와 설치를 실행한다 → [plugins/relay/README.md](../plugins/relay/README.md)
 - [ ] Codex `~/.codex/config.toml`: relay 사전 조건 키 두 개(`check_for_update_on_startup = false`, `[tui] terminal_title`)는 [plugins/relay/README.md](../plugins/relay/README.md) 에 적힌 값을 따른다.
 - [ ] statusline: 셋업이 저장소 도구로 맞춘다(에이전트 폴더의 예외). Codex 는 처음 한 번 TUI 를 재시작해 상태 줄이 나오는지 본다 → [codex-statusline/README.md](../codex-statusline/README.md)
-- [ ] 외부 스킬의 Claude 플러그인(im-not-ai·fluent-korean): 끝 요약에 `할 일` 이 나오면 그 명령을 실행한다 → [external-skills.md](external-skills.md)
+- [ ] 외부 스킬의 Claude 플러그인(im-not-ai·fluent-korean) → [external-skills.md](external-skills.md)
 - [ ] im-not-ai 의 Codex 판: npx 가 넣는 판은 Claude 용이라 셋업이 Codex 에는 넣지 않는다. im-not-ai 저장소를 clone 한 폴더의 Git Bash 에서 `./install.sh --codex-only --copy` 를 실행한다(`~/.codex/skills/humanize-korean` 에 Codex 전용 판이 들어간다. `--copy` 는 심볼릭 링크 대신 복사해서 clone 폴더를 지워도 남긴다) → [im-not-ai INSTALL.md](https://github.com/epoko77-ai/im-not-ai/blob/main/INSTALL.md)
 - [ ] pstack: 쓸 프로젝트 폴더에서 `npx skills add backnotprop/pstack` 을 실행해 필요한 스킬만 고른다(`-g` 없이 그 프로젝트에 설치한다).
 - [ ] 그 밖의 내용(선언에 없는 플러그인·`settings.json` 의 나머지 키·agy 폴더)은 그 PC 에서 손으로 맞춘다.
@@ -79,18 +79,14 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 ## 선언
 
-| 파일 / 폴더 | 담는 것 |
+선언 파일 목록과 셋업이 읽는 순서는 [SETUP.md](SETUP.md) 「선언」에 있다.
+
+| 폴더 | 담는 것 |
 |---|---|
-| [windows-settings.md](windows-settings.md) | **Windows 설정** 목록 |
-| [apps.md](apps.md) | **원천**별 앱·**런타임**·전역 도구 목록 |
-| [external-skills.md](external-skills.md) | **외부 스킬** 목록(npx 설치·Claude 플러그인 확인) |
-| [config-files.md](config-files.md) | **설정 파일** 목록(링크·GitInclude) |
-| [repo-tools.md](repo-tools.md) | **저장소 도구** 목록 |
-| [dev-tools.md](dev-tools.md) | **개발툴** 목록(**확인 전용 선언**. 셋업은 설치하지 않는다) |
 | `tools/` | PATH 추가·설정 파일 연결 스크립트 |
 | `config/` | 설정 파일 정본 |
 
-선언에 앱을 더하려면 `apps.md` 표에, 개발툴을 더하려면 `dev-tools.md` 의 분류 표에 한 줄을 추가한다(URL·경로는 적지 않는다). 선언에서 항목을 빼도 이미 설치된 앱이나 설정은 PC 에서 지워지지 않는다.
+선언에 앱을 더하려면 [apps.md](apps.md) 표에, 개발툴을 더하려면 [dev-tools.md](dev-tools.md) 의 분류 표에 한 줄을 추가한다(URL·경로는 적지 않는다). 선언에서 항목을 빼도 이미 설치된 앱이나 설정은 PC 에서 지워지지 않는다.
 
 ## 검증
 
