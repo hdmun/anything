@@ -48,6 +48,12 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 1. `git fetch origin` 뒤 `orca worktree create --repo path:<저장소> --name <주제> --branch hdmun/<주제> --base-branch origin/main --no-parent` 로 워크트리를 만든다. `git worktree add` 는 쓰지 않는다. 같은 주제의 워크트리가 이미 있으면 새로 만들지 않고 그 워크트리를 쓴다. 커밋하지 않은 변경이 남아 있으면 인계 메모에 적는다.
 2. 앞 세션이 살아 있는지 확인한다(아래 「앞 세션 확인」).
 3. 그 워크트리에 새 에이전트를 띄우고 인계 메모를 넘긴다. 에이전트 종류는 사람이 따로 지정하지 않으면 루트 세션과 같은 종류(Claude Code·Codex·Antigravity)다.
+   - 루트 세션이 Claude Code 이고 `CLAUDE_CONFIG_DIR` 가 정해져 있으면, 새 에이전트도 같은 폴더와 루트 세션과 같은 권한 모드로 띄운다. `orca agent launch` 는 이 값을 넘기지 않아 새 에이전트가 기본 폴더로 떠서 로그인되지 않는다.
+     - 이때는 `orca agent launch` 대신 아래 형식을 쓴다. 인계 메모는 저장소 밖 파일(세션 scratchpad 등)에 써서 경로로 넘긴다.
+       `orca terminal create --worktree path:<워크트리 경로> --title <제목> --command "$env:CLAUDE_CONFIG_DIR='<루트 세션의 CLAUDE_CONFIG_DIR>'; claude --permission-mode <루트 세션의 권한 모드> '<인계 메모 파일 경로> 인계 메모를 읽고 그대로 진행해'"`
+     - 루트 세션보다 넓은 권한(`--dangerously-skip-permissions` 등)으로 띄우지 않는다.
+     - `CLAUDE_CONFIG_DIR` 가 없으면 `orca agent launch` 를 쓴다.
+   - 이 형식으로 띄운 터미널에도 `agentIdentity` 가 붙으므로 「앞 세션 확인」과 `orca terminal wait --for tui-idle` 을 그대로 쓴다.
 4. 루트 세션은 감독 세션으로 남는다(아래 「감독·머지·삭제」).
 
 - 인계 메모에는 주제 이름, 목표, 목적·의도, 루트에서 확인한 사실, 끝 조건을 적는다. 끝 조건에는 항상 "`origin/main` 위로 rebase 완료와 결과 보고"를 넣는다.
