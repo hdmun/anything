@@ -17,8 +17,9 @@ description: 현재 Claude Code 세션의 대화 맥락을 파악해 적절한 �
    - 사용자가 이름을 직접 줬으면 그대로 쓴다.
 3. **적용**: 실행한다.
    ```
-   python ~/.claude/skills/rename-session/scripts/rename.py "<이름>"
+   python3 ~/.claude/skills/rename-session/scripts/rename.py "<이름>"
    ```
+   `python3` 이 없거나 MS Store 안내만 띄우고 실패하면(Windows) 같은 인자로 `python` 을 쓴다.
    스크립트는 현재 작업 디렉터리의 프로젝트 폴더(`$CLAUDE_CONFIG_DIR/projects/…`)에서 가장 최근 수정된 세션 파일에 기록한다. 세션 ID를 알면 `--session <id>`를 붙인다(병렬 세션이 있을 때 오기록 방지).
 4. **보고**: 적용한 이름 한 줄 + 대상 세션 ID 앞 8자리만 알려준다. 재시작/`/resume` 목록에서 반영된다고 덧붙인다.
 
