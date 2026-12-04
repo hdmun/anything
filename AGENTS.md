@@ -53,7 +53,7 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
        `orca terminal create --worktree path:<워크트리 경로> --title <제목> --command "$env:CLAUDE_CONFIG_DIR='<루트 세션의 CLAUDE_CONFIG_DIR>'; claude --permission-mode <루트 세션의 권한 모드> '<인계 메모 파일 경로> 인계 메모를 읽고 그대로 진행해'"`
      - 루트 세션보다 넓은 권한(`--dangerously-skip-permissions` 등)으로 띄우지 않는다.
      - `CLAUDE_CONFIG_DIR` 가 없으면 `orca agent launch` 를 쓴다.
-   - 이 형식으로 띄운 터미널에도 `agentIdentity` 가 붙으므로 「앞 세션 확인」과 `orca terminal wait --for tui-idle` 을 그대로 쓴다.
+   - 이 형식으로 띄운 터미널에도 `agentIdentity` 가 붙으므로 「앞 세션 확인」을 그대로 쓴다.
 4. 루트 세션은 감독 세션으로 남는다(아래 「감독·머지·삭제」).
 
 - 인계 메모에는 주제 이름, 목표, 목적·의도, 루트에서 확인한 사실, 끝 조건을 적는다. 끝 조건에는 항상 "`origin/main` 위로 rebase 완료와 결과 보고"를 넣는다.
@@ -70,6 +70,7 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 ### 감독·머지·삭제
 
 - 감독 세션은 `orca terminal wait --for tui-idle` 로 작업 공간 세션이 끝나기를 기다린다. 그 뒤 터미널 출력과 `git log main..hdmun/<주제>` 를 확인하고, 사람에게 보고하며 머지할지 묻는다.
+  - `tui-idle` 대기는 에이전트가 일을 시작하기 전(기동 직후)에도 끝날 수 있다. 대기가 끝나면 터미널 출력에 결과 보고가 있는지 보고, 없으면(아직 일하는 중이면) 다시 기다린다.
 - 작업 공간 세션은 자기 워크트리에서 `origin/main` 위로 rebase 하고 충돌을 해결한 뒤 보고하고 끝난다. 브랜치는 로컬에만 두고 PR 도 열지 않는다.
 - 사람이 한 번 승인하면 감독 세션이 아래를 연달아 진행한다. 이 승인을 "푸시는 사용자가 요청할 때만" 규칙의 요청으로 본다.
   1. 머지 직전 검사: `git pull --ff-only` → `git status` 가 깨끗하고 진행 중인 머지가 없음 → `git merge-base --is-ancestor main hdmun/<주제>` 성공.
