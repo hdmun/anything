@@ -28,6 +28,7 @@
 | im-not-ai (Antigravity) | `epoko77-ai/im-not-ai` | npx | Antigravity | | 한국어 윤문 스킬. Codex 는 Codex 전용 판을 써야 해서 셋업에서 빼고 [README.md](README.md) 의 안내로 사람이 설치한다 |
 | im-not-ai (Claude) | `epoko77-ai/im-not-ai` | Claude 플러그인 | Claude Code | `humanize-korean@im-not-ai` | 서브에이전트 9개(`agents/`)를 쓰는 다중 호출 경로는 플러그인으로만 들어온다 |
 | fluent-korean | `snflkd/fluent-korean` | Claude 플러그인 | Claude Code | `fluent-korean@fluent-korean` | Claude Code 출력 스타일 |
+| pstack | `cursor/plugins` | Claude 플러그인 | Claude Code | `pstack@cursor-plugins` | Claude Code 전용 플러그인이라 플러그인으로만 들어온다 |
 
 ## im-not-ai (Claude)
 
@@ -37,3 +38,8 @@
 
 - 설치 명령: `/plugin marketplace add snflkd/fluent-korean` · `/plugin install fluent-korean@fluent-korean` · `/output-style fluent-korean:fluent-korean`
 - 마지막 명령으로 출력 스타일을 고르면 그 폴더의 `settings.json` 에 `"outputStyle": "fluent-korean:fluent-korean"` 이 남는다. 셋업은 이 키를 확인하지 않는다.
+
+## pstack
+
+- 설치 명령: `/plugin marketplace add cursor/plugins` · `/plugin install pstack@cursor-plugins` · `/pstack:setup-pstack`
+- 마지막 명령은 모델 선택을 `~/.claude/rules/pstack-models.md` 에 쓴다. 셋업은 이 파일을 확인하지 않는다.
