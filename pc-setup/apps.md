@@ -19,7 +19,7 @@
 
 | 앱 | 원천 | 원천 힌트 | 범위 | 버전 줄 | 승격 | 왜 |
 |---|---|---|---|---|---|---|
-| Git | winget | `Git.Git` | user | | | 기반 도구: 저장소·git 훅·셋업 밖 도구 설치의 바탕 |
+| Git | winget | `Git.Git` | machine | | 필요 | 기반 도구: 저장소·git 훅·셋업 밖 도구 설치의 바탕. Git Bash 를 함께 넣는다 |
 | PowerShell 7 | winget | `Microsoft.PowerShell` | user | | | 기반 도구: 저장소 도구와 `tools/` 스크립트가 pwsh 로 돈다 |
 | 7-Zip | winget | `7zip.7zip` | machine | | | |
 | Everything | winget | `voidtools.Everything` | machine | | | |
@@ -35,6 +35,12 @@
 | RaiDrive | 공식 배포 | RaiDrive Mount | | | 필요 | |
 | D2Coding | 공식 배포 | NAVER D2Coding 글꼴 | | | | 터미널·편집기 글꼴 |
 | NVIDIA 드라이버 | 공식 배포 | NVIDIA 그래픽 드라이버 | | | | |
+
+## Git
+
+- 확인: 기본 규칙(winget 목록에 `Git.Git`)을 따른다.
+- winget 매니페스트가 설치 프로그램을 `ElevationRequirement: elevatesSelf` 로 적고, user·machine 범위에 같은 설치 파일을 쓴다(범위를 고르는 스위치가 없다). 실제로 일반 권한 창에서 `--scope user` 로 설치했을 때 UAC 가 뜨고 `C:\Program Files\Git` 에 설치됐다. 그래서 범위를 `machine`, 승격 `필요` 로 둔다.
+- 옛 Git: 옛 부트스트랩이 넣은 Git(`%LOCALAPPDATA%\Programs\Git` 폴더나 사용자 PATH 의 `%LOCALAPPDATA%\Programs\Git\cmd` 항목)이 남아 있으면 Git 결과와 따로 `할 일: 옛 Git 정리(PATH 항목·폴더)` 로 알린다. 셋업은 지우지 않는다.
 
 ## Chrome
 
