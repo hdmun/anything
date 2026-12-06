@@ -36,17 +36,34 @@ function Get-TargetDirs {
     return $dirs.ToArray()
 }
 
-# python 명령의 실제 실행 파일 경로를 / 로 돌려준다. 없으면 $null.
-# Microsoft Store 별칭(python.exe 스텁)은 실행에 실패하므로 여기서 걸러진다.
-function Get-PythonPath {
-    if (-not (Get-Command $Python -CommandType Application -ErrorAction SilentlyContinue)) { return $null }
-    try {
-        $exe = & $Python -c 'import sys; print(sys.executable)' 2>$null
-    } catch {
-        return $null
+# 물려받은 PATH 뒤에 레지스트리의 시스템·사용자 PATH 중 빠진 항목을 더한다.
+# 셋업이 같은 실행에서 방금 설치한 python 은 부모 셸이 물려준 PATH 에 없을 수 있다.
+function Add-RegistryPath {
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $parts = [System.Collections.Generic.List[string]]::new()
+    $registry = foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) }
+    foreach ($entry in (@($env:Path) + @($registry)) -split ';') {
+        $entry = $entry.Trim()
+        if ($entry -and $seen.Add($entry.TrimEnd('\'))) { $parts.Add($entry) }
     }
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($exe)) { return $null }
-    return ([string]@($exe)[0]).Trim().Replace('\', '/')
+    $env:Path = $parts -join ';'
+}
+
+# python 명령의 실제 실행 파일 경로를 / 로 돌려준다. 없으면 $null.
+# PATH 에 잡히는 후보를 앞에서부터 실행해 보고 처음 성공한 것을 쓴다.
+# Microsoft Store 별칭(WindowsApps 의 python.exe 스텁)은 실행에 실패하므로 건너뛴다.
+function Get-PythonPath {
+    foreach ($cmd in @(Get-Command $Python -CommandType Application -All -ErrorAction SilentlyContinue)) {
+        try {
+            $exe = & $cmd.Source -c 'import sys; print(sys.executable)' 2>$null
+        } catch {
+            continue
+        }
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($exe)) {
+            return ([string]@($exe)[0]).Trim().Replace('\', '/')
+        }
+    }
+    return $null
 }
 
 # TOML 표 머리 줄이면 표 이름(따옴표·공백 정리)을, 아니면 $null 을 돌려준다. [[배열 표]] 도 경계로 본다.
@@ -173,6 +190,7 @@ function Invoke-Main {
     $dirs = @(Get-TargetDirs)
     if (-not $dirs.Count) { Write-Output '그대로'; return }
 
+    Add-RegistryPath
     $pythonPath = Get-PythonPath
     if (-not $pythonPath) {
         Write-Output "실패: $Python 을 실행하지 못했다 (Python 이 필요하다)"
@@ -191,10 +209,13 @@ function Invoke-Main {
 }
 
 # pwsh -File 로 부를 때 콘솔 코드 페이지와 상관없이 한 줄이 깨지지 않게 한다.
+# PATH 는 이 스크립트 안에서만 넓히고, 끝나면(실패 포함) 부른 쪽의 값으로 되돌린다.
 $savedOutputEncoding = [Console]::OutputEncoding
+$savedPath = $env:Path
 try {
     [Console]::OutputEncoding = $script:Utf8NoBom
     Invoke-Main
 } finally {
     [Console]::OutputEncoding = $savedOutputEncoding
+    $env:Path = $savedPath
 }

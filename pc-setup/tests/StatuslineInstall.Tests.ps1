@@ -235,5 +235,28 @@
 
             & $script:codex -HomeDir (New-HomeDir @()) -Python 'no-such-python-xyz' | Should -Be '그대로'
         }
+
+        It '물려받은 PATH 에 python 이 없어도 레지스트리 PATH 에서 찾고, 부른 쪽 PATH 는 되돌린다' {
+            # 셋업이 같은 실행에서 Python 을 설치한 직후를 흉내 낸다. 레지스트리는 쓰지 않는다.
+            $registryPython = @(foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) -split ';' }) |
+                Where-Object { $_ -and $_ -notmatch 'WindowsApps' -and (Test-Path -LiteralPath (Join-Path $_ 'python.exe') -PathType Leaf) }
+            if (-not $registryPython) {
+                Set-ItResult -Skipped -Because '레지스트리 PATH 에 python.exe 가 없다'
+                return
+            }
+
+            $homeDir = New-HomeDir @('.codex')
+            # Store 별칭(WindowsApps)만 남겨 실행에 실패하는 python 이 먼저 잡히게 한다.
+            $stripped = (Join-Path $env:SystemRoot 'System32') + ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
+            $savedPath = $env:Path
+            try {
+                $env:Path = $stripped
+                & $script:codex -HomeDir $homeDir | Should -Match '^바꿈 \('
+                $env:Path | Should -BeExactly $stripped
+            } finally {
+                $env:Path = $savedPath
+            }
+            (Read-Text (Join-Path $homeDir '.codex/config.toml')) | Should -Not -Match 'WindowsApps'
+        }
     }
 }
