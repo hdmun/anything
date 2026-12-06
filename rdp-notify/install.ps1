@@ -24,8 +24,9 @@ function Get-ExpectedArguments {
 }
 
 function Invoke-Register {
+    # register.ps1 의 안내 문장은 버린다. install.ps1 은 결과 말로 시작하는 한 줄만 출력한다.
     $psExe = (Get-Process -Id $PID).Path
-    & $psExe -NoProfile -File "$PSScriptRoot\register.ps1" | Out-Host
+    & $psExe -NoProfile -File "$PSScriptRoot\register.ps1" *> $null
     return $LASTEXITCODE
 }
 
@@ -70,35 +71,27 @@ function Invoke-Main {
     $todoLine = "할 일: $envPath 만들기 (rdp-notify/README.md 설치 1~2번)"
     $hasEnv = Test-EnvFile
 
-    if ($Check) {
-        if (-not $hasEnv) {
-            Write-Output $todoLine
-        } elseif ($null -ne $diffReason) {
-            Write-Output "다름 ($diffReason)"
-        } else {
-            Write-Output '그대로'
-        }
-        return
-    }
-
+    # 작업 상태가 결과 말을 정하고, env 파일이 없으면 같은 줄 뒤에 ' · 할 일: …' 을 붙인다.
+    $result = $null
     if ($null -ne $diffReason) {
-        $exitCode = Invoke-Register
-        if ($exitCode -ne 0) {
-            Write-Output "실패: register.ps1 종료 코드 $exitCode"
-            return
-        }
-        if (-not $hasEnv) {
-            Write-Output $todoLine
+        if ($Check) {
+            $result = "다름 ($diffReason)"
         } else {
-            Write-Output '바꿈'
+            $exitCode = Invoke-Register
+            if ($exitCode -ne 0) {
+                Write-Output "실패: register.ps1 종료 코드 $exitCode"
+                return
+            }
+            $result = '바꿈 (작업 등록)'
         }
-        return
     }
 
-    if (-not $hasEnv) {
-        Write-Output $todoLine
+    if ($hasEnv) {
+        if ($null -ne $result) { Write-Output $result } else { Write-Output '그대로' }
+    } elseif ($null -ne $result) {
+        Write-Output "$result · $todoLine"
     } else {
-        Write-Output '그대로'
+        Write-Output $todoLine
     }
 }
 

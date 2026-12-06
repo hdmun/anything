@@ -82,9 +82,9 @@
             Should -Invoke Invoke-Register -Times 0
         }
 
-        It '고치는 실행, env 있음 -> 바꿈 (Invoke-Register 정확히 1회)' {
+        It '고치는 실행, env 있음 -> 바꿈 (작업 등록) (Invoke-Register 정확히 1회)' {
             $res = Invoke-Main -Check:$false
-            $res | Should -Be '바꿈'
+            $res | Should -Be '바꿈 (작업 등록)'
             Should -Invoke Invoke-Register -Times 1
         }
     }
@@ -109,9 +109,9 @@
             Should -Invoke Invoke-Register -Times 0
         }
 
-        It '고치는 실행, env 있음 -> 바꿈 (Invoke-Register 1회)' {
+        It '고치는 실행, env 있음 -> 바꿈 (작업 등록) (Invoke-Register 1회)' {
             $res = Invoke-Main -Check:$false
-            $res | Should -Be '바꿈'
+            $res | Should -Be '바꿈 (작업 등록)'
             Should -Invoke Invoke-Register -Times 1
         }
     }
@@ -136,9 +136,9 @@
             Should -Invoke Invoke-Register -Times 0
         }
 
-        It '고치는 실행, env 있음 -> 바꿈 (Invoke-Register 1회)' {
+        It '고치는 실행, env 있음 -> 바꿈 (작업 등록) (Invoke-Register 1회)' {
             $res = Invoke-Main -Check:$false
-            $res | Should -Be '바꿈'
+            $res | Should -Be '바꿈 (작업 등록)'
             Should -Invoke Invoke-Register -Times 1
         }
     }
@@ -180,19 +180,19 @@
             Should -Invoke Invoke-Register -Times 0
         }
 
-        It '작업 없음 + -Check -> 할 일 (8이 3보다 우선, Invoke-Register 0회)' {
+        It '작업 없음 + -Check -> 다름 (작업 없음) · 할 일 한 줄 (Invoke-Register 0회)' {
             Mock Get-RdpNotifyTask { $null }
 
             $res = Invoke-Main -Check:$true
-            $res | Should -Be "할 일: $($script:expectedEnvPath) 만들기 (rdp-notify/README.md 설치 1~2번)"
+            $res | Should -Be "다름 (작업 없음) · 할 일: $($script:expectedEnvPath) 만들기 (rdp-notify/README.md 설치 1~2번)"
             Should -Invoke Invoke-Register -Times 0
         }
 
-        It '작업 없음 + 고치는 실행 -> 등록 후 할 일 (Invoke-Register 1회)' {
+        It '작업 없음 + 고치는 실행 -> 바꿈 (작업 등록) · 할 일 한 줄 (Invoke-Register 1회)' {
             Mock Get-RdpNotifyTask { $null }
 
             $res = Invoke-Main -Check:$false
-            $res | Should -Be "할 일: $($script:expectedEnvPath) 만들기 (rdp-notify/README.md 설치 1~2번)"
+            $res | Should -Be "바꿈 (작업 등록) · 할 일: $($script:expectedEnvPath) 만들기 (rdp-notify/README.md 설치 1~2번)"
             Should -Invoke Invoke-Register -Times 1
         }
 
@@ -246,7 +246,7 @@ Describe 'rdp-notify/install.ps1 출력 인코딩' {
         $r.Bytes.Length | Should -BeGreaterThan 3
         ($r.Bytes[0] -eq 0xEF -and $r.Bytes[1] -eq 0xBB -and $r.Bytes[2] -eq 0xBF) | Should -BeFalse
         $text = [System.Text.UTF8Encoding]::new($false, $true).GetString($r.Bytes)
-        $text | Should -Match '\A(그대로|다름 \(.+\)|할 일: .+|확인 못 함: .+|실패: .+)\r\n\z'
+        $text | Should -Match '\A(그대로|다름 \([^)]+\)( · 할 일: .+)?|할 일: .+|확인 못 함: .+|실패: .+)\r\n\z'
     }
 
     It '같은 프로세스에서 실행한 뒤 [Console]::OutputEncoding 이 원래 값으로 돌아온다' {
