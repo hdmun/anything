@@ -11,7 +11,8 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 ```
 
 - **부트스트랩**은 winget·Git·pwsh·에이전트 CLI 하나를 준비하고 저장소를 받는다. 이미 있는 것은 그대로 둔다.
-- 부트스트랩은 UAC 를 띄우지 않는다. 셋업은 관리자 권한이 필요한 항목이 있을 때 최대 1회 띄운다. 관리자 창에서 실행하면 멈춘다.
+- Git 은 winget `Git.Git`(Git for Windows, Git Bash 포함)으로 넣는다. winget 목록에 `Git.Git` 이 없으면 `git` 명령이 있어도(예: 옛 부트스트랩이 `%LOCALAPPDATA%\Programs\Git` 에 넣은 Git) 설치한다. 옛 Git 정리는 셋업이 `할 일` 로 알린다.
+- 부트스트랩은 스스로 승격하지 않는다. 다만 Git 을 설치할 때 Git for Windows 설치 프로그램이 UAC 를 한 번 띄운다(winget 매니페스트의 `ElevationRequirement: elevatesSelf`. 모든 사용자용으로 설치된다). Git 이 이미 있으면 띄우지 않는다. 셋업은 관리자 권한이 필요한 항목이 있을 때 최대 1회 띄운다. 관리자 창에서 실행하면 멈춘다.
 - 저장소는 `$HOME\anything` 에 받는다.
 - 에이전트는 기본이 `claude` 다. `-Agent agy` 나 `-Agent codex` 로 고를 수 있다(아래 브랜치 형식처럼 인자를 넘긴다).
 - 부트스트랩은 끝에 두 줄을 출력한다. 사람이 그대로 쳐서 셋업을 시작한다.
