@@ -43,6 +43,7 @@ status_line_provider = { server = "codex-statusline", tool = "statusline" }
 ```
 
 - `<python 실행 파일>` 은 `python` 의 `sys.executable` 이다. Python 을 실행하지 못하면 `실패: …` 를 출력하고 아무것도 쓰지 않는다. `-Python <명령>` 으로 다른 명령을 줄 수 있다.
+- `python` 은 물려받은 PATH 뒤에 레지스트리의 시스템·사용자 PATH 를 더해서 찾는다. 같은 셋업 실행에서 방금 설치한 Python 도 찾기 위해서다. 후보를 앞에서부터 실행해 보고 처음 성공한 것을 쓰므로 Microsoft Store 별칭(WindowsApps 의 `python.exe`)이 앞에 있어도 건너뛴다. 넓힌 PATH 는 스크립트가 끝나면 되돌린다.
 - 처음 설치한 뒤에는 TUI 를 재시작하고 새 대화에서 상태 줄이 나오는지 한 번 확인한다. 다른 스레드로 전환해 모델·경로·사용률이 해당 스레드를 따르는지도 본다.
 
 `install.ps1` 은 pc-setup 의 **저장소 도구**다([../pc-setup/repo-tools.md](../pc-setup/repo-tools.md)). 셋업이 `-Check` 와 맞춤 실행을 대신 부른다.
