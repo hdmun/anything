@@ -6,7 +6,7 @@
 |---|---|---|
 | `shared/` | `~/.claude/skills`, `~/.agents/skills` | `orca-handoff` |
 | `claude/` | `~/.claude/skills` | `rename-session` (Claude 판: `scripts/rename.py` 로 이름을 바로 적용) |
-| `agents/` | `~/.agents/skills` (Codex·agy) | `rename-session` (Codex·agy 판: 제목 후보만 추천) |
+| `agents/` | `~/.agents/skills` (Codex·agy) | `rename-session` (Codex: 도구로 현재 세션 이름을 바로 적용, agy: 제목 후보만 추천) |
 
 - 묶음 폴더 바로 아래의 폴더 하나가 스킬 하나다. 이 폴더와 묶음 폴더에 바로 놓인 파일(이 README 등), 묶음이 아닌 폴더는 무시한다.
 - 대상은 이 2개로 고정이다. `CLAUDE_CONFIG_DIR` 은 보지 않는다. 서브 계정 폴더의 `skills` 는 agent-accounts 가 `~/.claude/skills` 로 거는 junction 이라서 따로 맞추지 않는다.
@@ -58,3 +58,4 @@
 - 링크는 링크 항목만 지운다(재귀 삭제를 쓰지 않는다). junction 을 재귀로 지우면 가리키던 폴더의 내용까지 지워질 수 있다.
 - 줄바꿈을 무시하고 비교한다. git 의 줄바꿈 변환(`core.autocrlf`)이 PC 마다 달라서, 같은 원본도 체크아웃된 바이트가 다를 수 있다.
 - `rename-session` 은 이름이 같은 두 판을 묶음으로 나눠 둔다. Claude 판의 `rename.py` 는 Claude Code 세션 파일을 고치므로 Codex·agy 에서는 쓸 수 없다.
+- Codex 판은 사용 가능한 `mcp__codex_tui__set_thread_title` 에 `title` 만 넘겨 현재 세션을 바꾼다. 도구가 없거나 성공이 확인되지 않으면 변경했다고 보고하지 않는다. agy 에서만 후보를 추천한다.
