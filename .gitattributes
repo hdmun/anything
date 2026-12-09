@@ -6,3 +6,6 @@ agent-rules/*.sh text eol=lf
 # synology: NAS 의 sh·python3 가 읽는다 — CRLF 로 올라가면 install.sh 가 깨진다
 synology/*.sh text eol=lf
 synology/*.py text eol=lf
+
+# Codex snapshot: preserve original bytes on checkout
+pc-setup/config/codex/config.toml -text

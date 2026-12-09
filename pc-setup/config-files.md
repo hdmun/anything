@@ -28,3 +28,10 @@
 
 - 원래 자리는 Windows Terminal 의 설치 방식(winget·Microsoft Store 등)에 따라 다르다. 이 PC 에 설치된 Windows Terminal 이 실제로 읽는 settings.json 을 공식 문서에서 찾아 쓴다.
 - 개발툴 Windows Terminal([dev-tools.md](dev-tools.md))에 의존한다.
+
+## Codex 설정 스냅샷 (보관 전용)
+
+[config/codex/config.toml](config/codex/config.toml)은 현재 PC의 `~/.codex/config.toml`을 바이트 그대로 보관한 복사본이다. 로컬 절대 경로와 자동 생성된 프로젝트·hook trust 상태도 포함한다. 위 설치 목록에 속하지 않으며 링크·자동 설치 대상이 아니다. 인증 파일, `hooks.json`, skills는 보관하지 않는다.
+
+1. 갱신: 비밀값이 없는지 확인한 뒤 저장소 루트에서 `Copy-Item -LiteralPath "$HOME/.codex/config.toml" -Destination "pc-setup/config/codex/config.toml"`을 실행하고 diff를 확인해 커밋한다. 실행 중인 원본은 바꾸지 않는다.
+2. 복구: 필요한 Git 버전의 복사본을 꺼내 경로·trust 상태가 현재 PC에 맞는지 확인한 뒤, Codex를 종료하고 기존 원본을 백업한 다음 수동으로 복사한다.

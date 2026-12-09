@@ -1,0 +1,330 @@
+# >>> caveman:native-root
+# model_provider = "caveman"
+# <<< caveman:native-root
+
+model = "gpt-6.1-sol"
+model_reasoning_effort = "low"
+personality = "pragmatic"
+plan_mode_reasoning_effort = "xhigh"
+# relay: Orca 하에서 업데이트 프롬프트가 워커 기동을 막지 않게 한다
+check_for_update_on_startup = false
+
+[notice.model_migrations]
+"gpt-5.1-codex-mini" = "gpt-5.3-codex"
+"gpt-5.4" = "gpt-5.5"
+
+[projects.'\\?\C:\Users\hdmun\repo\second-brain']
+trust_level = "trusted"
+
+[projects.'C:\Users\hdmun\repo\DotCache']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\synapse']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\cmux-win']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\netty-cpp']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\__references\antigravity-statusline']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\ref\copiloting-agents']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\ref\cc-lens']
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun']
+trust_level = "trusted"
+
+[windows]
+sandbox = "elevated"
+
+[tui]
+status_line = ["model-with-reasoning", "current-dir", "model", "project-name", "git-branch", "run-state", "context-remaining", "context-used", "five-hour-limit", "weekly-limit", "codex-version", "context-window-size", "used-tokens", "total-input-tokens", "total-output-tokens", "session-id", "fast-mode", "thread-title", "task-progress"]
+# relay: 제목에 "codex"가 있어야 Orca(1.4.216)가 0.159.x 를 tui-idle 로 인식한다
+terminal_title = ["app-name", "activity", "project-name"]
+screen_reader_detection_done = true
+status_line_provider = { server = "codex-statusline", tool = "statusline" }
+
+[tui.model_availability_nux]
+"gpt-5.5" = 4
+"gpt-5.6-sol" = 2
+gpt-6-astra = 1
+"gpt-6.1-sol" = 4
+
+[hooks.state]
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:pre_tool_use:0:0']
+trusted_hash = "sha256:8544f496a4858b6609a7aea1b1e7a8274da2522a5f771138edc1068aa0652c8a"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:pre_tool_use:1:0']
+trusted_hash = "sha256:3a3bc823a3ffde896bf5e24feac393d7193756886a215429ac41c672c0075d47"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:permission_request:0:0']
+trusted_hash = "sha256:8079648e1efa79f3b0b5ade9ad21015a7a3e638a853ab6fd1c0bac24660a0bdb"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:post_tool_use:0:0']
+trusted_hash = "sha256:c85af2bb7627bc7c4e25029b5a11e2bb05c3367df71d5fcadc854bddcf22e084"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:pre_compact:0:0']
+trusted_hash = "sha256:91314492848ddd8a2c37fd55d3b5f15ca83196287e6187ecb0f1a54c7b6959f4"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:post_compact:0:0']
+trusted_hash = "sha256:f1dcd8ab5acbd07c572fd0ff580bfba7d168b1bd3409b6d01aa7222dfe9d9a05"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:session_start:0:0']
+trusted_hash = "sha256:2497a19897977a17c3da6c5e4d80438fbd53fced511050408aba65f7d83b3a91"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:session_end:0:0']
+trusted_hash = "sha256:f05828e715d0acb69fa68eb419b8ae6695df8996ba39010d40bebf7362a16410"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:user_prompt_submit:0:0']
+trusted_hash = "sha256:67b8d912119f8c27d4956aefaeee0182a0cf605574c679a2c9fa83e72dd2f149"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:subagent_start:0:0']
+trusted_hash = "sha256:2d3f6e576f0f2cf0e84cb09ba12c9b73e1e7dd697eb94df7bd227cf76bfba706"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:subagent_stop:0:0']
+trusted_hash = "sha256:6e57e022281c387ed88da2f7184513eb2d3280971e50dce8f5d509a74ef5c6e1"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:stop:0:0']
+trusted_hash = "sha256:1eb3844d8f88d84d26ef7319683bd0211298fedb94cbd609ba9037191204b1e3"
+
+[hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:session_start:0:0"]
+trusted_hash = "sha256:defea43402fc8edba23234c694a1117cf80efc2da38968a40a1004cd9d63f725"
+trusted_content_hash = "sha256:33b861fcecdff29ef8f5edec3c45f8449d889f0eec22d125cc993ff1de0bbe52"
+
+[hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:user_prompt_submit:0:0"]
+trusted_hash = "sha256:5aa5ec474e0bb546f207794993b37fdf7507e54a64e09216be164c5b7b42a197"
+trusted_content_hash = "sha256:33b861fcecdff29ef8f5edec3c45f8449d889f0eec22d125cc993ff1de0bbe52"
+
+[hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:subagent_start:0:0"]
+trusted_hash = "sha256:5b2c1dfa8c7ecc5e8881c8e69479f65d46ed727e0bc5b8e7b4553cee9e5c3daf"
+trusted_content_hash = "sha256:33b861fcecdff29ef8f5edec3c45f8449d889f0eec22d125cc993ff1de0bbe52"
+
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:pre_tool_use:2:0']
+enabled = true
+trusted_hash = "sha256:bcd5b4f5620f94a928b51b022f0c95fb4e30d72b25078e461deb83b0647ef6f0"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:pre_tool_use:2:0"]
+enabled = true
+trusted_hash = "sha256:bcd5b4f5620f94a928b51b022f0c95fb4e30d72b25078e461deb83b0647ef6f0"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:permission_request:1:0']
+enabled = true
+trusted_hash = "sha256:5f4b95a3844b8f5e9223dd20dcc74de286b9340464ce4e3cca6a59f97aaefbe6"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:permission_request:1:0"]
+enabled = true
+trusted_hash = "sha256:5f4b95a3844b8f5e9223dd20dcc74de286b9340464ce4e3cca6a59f97aaefbe6"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:post_tool_use:1:0']
+enabled = true
+trusted_hash = "sha256:e2c1d8ac068e602d90ec3b950085abf67646bd2a1b3df5406b2ae9d04f057418"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:post_tool_use:1:0"]
+enabled = true
+trusted_hash = "sha256:e2c1d8ac068e602d90ec3b950085abf67646bd2a1b3df5406b2ae9d04f057418"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:session_start:1:0']
+enabled = true
+trusted_hash = "sha256:d3d4f3e261796063e0db124008026f864ef4ac5fe25e0bcdf7f19c3d96c7ada3"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:session_start:1:0"]
+enabled = true
+trusted_hash = "sha256:d3d4f3e261796063e0db124008026f864ef4ac5fe25e0bcdf7f19c3d96c7ada3"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:user_prompt_submit:1:0']
+enabled = true
+trusted_hash = "sha256:11430bf763c126b3d9ecf130b77554c41c177d1756ea8171a0564a4680b69561"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:user_prompt_submit:1:0"]
+enabled = true
+trusted_hash = "sha256:11430bf763c126b3d9ecf130b77554c41c177d1756ea8171a0564a4680b69561"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:subagent_start:1:0']
+enabled = true
+trusted_hash = "sha256:40362e285e4893a62dc06e4bf37746fc8b7c9c8cfbcc1c648a05eeeeadc4e649"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:subagent_start:1:0"]
+enabled = true
+trusted_hash = "sha256:40362e285e4893a62dc06e4bf37746fc8b7c9c8cfbcc1c648a05eeeeadc4e649"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:subagent_stop:1:0']
+enabled = true
+trusted_hash = "sha256:184cf4e1f949eefa01df5701f8e18ed3e06e57caf6798c93dc56e7800053acad"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:subagent_stop:1:0"]
+enabled = true
+trusted_hash = "sha256:184cf4e1f949eefa01df5701f8e18ed3e06e57caf6798c93dc56e7800053acad"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:stop:1:0']
+enabled = true
+trusted_hash = "sha256:4f0171a5b050fb2d7e8b143c866eeb623d4954510a0c1b5f2b7a5805ebc22dff"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:stop:1:0"]
+enabled = true
+trusted_hash = "sha256:4f0171a5b050fb2d7e8b143c866eeb623d4954510a0c1b5f2b7a5805ebc22dff"
+[hooks.state.'C:\Users\hdmun\.codex\hooks.json:interrupt:0:0']
+enabled = true
+trusted_hash = "sha256:afb06462ec8c302fe398e87ca31a634c47b6837b68ebf7f66c630b29e1cc52c7"
+
+[hooks.state."C:/Users/hdmun/.codex/hooks.json:interrupt:0:0"]
+enabled = true
+trusted_hash = "sha256:afb06462ec8c302fe398e87ca31a634c47b6837b68ebf7f66c630b29e1cc52c7"
+[hooks.state."i-have-adhd@i-have-adhd:hooks/hooks.json:session_start:0:0"]
+trusted_hash = "sha256:f14f820a4bb04f568faf482695f08471d7ed733a25fd94181693a7be4f06a637"
+
+[marketplaces.ponytail]
+last_updated = "2026-08-02T06:31:47Z"
+source_type = "git"
+source = "https://github.com/DietrichGebert/ponytail.git"
+
+[marketplaces.i-have-adhd]
+source_type = "git"
+source = "https://github.com/ayghri/i-have-adhd.git"
+ref = "main"
+
+[plugins."ponytail@ponytail"]
+enabled = true
+
+[plugins."i-have-adhd@i-have-adhd"]
+enabled = true
+
+[features]
+tui_extensions_statusline = true
+
+[mcp_servers.codex-statusline]
+command = "C:/Users/hdmun/AppData/Local/Programs/Python/Python313/python.exe"
+args = ["-u", "C:/Users/hdmun/.codex/statusline/statusline.py"]
+
+[projects."C:\\Users\\hdmun\\repo\\poker-server"]
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\usage-coach']
+trust_level = "trusted"
+
+# >>> caveman:native-tables
+# [model_providers.caveman]
+# name = "Caveman"
+# base_url = "http://127.0.0.1:8787/chatgpt"
+# wire_api = "responses"
+# requires_openai_auth = true
+# <<< caveman:native-tables
+
+[projects."C:\\Users\\hdmun\\repo\\ref\\discord-harness-installer"]
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\ref\tokfresh']
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\discord-harness"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\.local\\share\\discord-harness\\repos\\codex-discord"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\repo\\_discord-harness\\discord-harness-installer"]
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\ref\orca']
+trust_level = "trusted"
+
+[projects.'C:\Users\hdmun\orca\workspaces\synapse\T-005']
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\scripts"]
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\orca\workspaces\poker-server\probe-go-style']
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-018"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-019"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-020"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-021"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-022"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-023"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-024"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-025"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-026"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-027"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-030-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-031-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-032-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-033-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-034-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-035-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-036-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-037-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-038-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-039-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-040-review"]
+trust_level = "trusted"
+
+[projects.'c:\users\hdmun\repo\_discord-harness\folder-bot']
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\T-041-review"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\DotCache\\readme-first-line"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\DotCache\\check-readme"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\scripts-relay-restructure"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\I-45-ante"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\I-61-tournament-seating"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\poker-server\\I-57-posted-ante-grpc"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\scripts\\codex-statusline-format"]
+trust_level = "trusted"
+
+[projects."C:\\Users\\hdmun\\orca\\workspaces\\scripts\\codex-config"]
+trust_level = "trusted"
