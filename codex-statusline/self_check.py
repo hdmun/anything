@@ -69,7 +69,9 @@ def plain(node):
 
 
 def row_text(row):
-    return (" " * row["props"]["gap"]).join(plain(child).strip() for child in row["children"])
+    return (" " * row["props"]["gap"]).join(
+        (row_text(child) if child.get("type") == "row" else plain(child)).strip()
+        for child in row["children"])
 
 
 def tree_of(reply):
@@ -78,7 +80,7 @@ def tree_of(reply):
 
 def labels_of(reply):
     return [plain(item) for row in tree_of(reply)["children"]
-            for item in row["children"] if plain(item) != "|"]
+            for item in row["children"] if row["type"] == "row" and plain(item) != "|"]
 
 
 def styled(node, label, **props):
@@ -107,9 +109,14 @@ for reply, labels in zip(replies[2:6], expected):
     assert resource["uri"] == uri
     assert resource["mimeType"] == "application/json"
     tree = json.loads(resource["text"])
-    assert tree["type"] == "row" and tree["props"] == {"gap": 2, "wrap": "wrap"}
+    assert row_text(tree) == " | ".join(labels)
+    assert tree["type"] == "row" and tree["props"] == {"gap": 1, "wrap": "wrap"}
     assert labels_of(reply) == labels
+    assert len(tree["children"]) == (3 if len(labels) > 1 else 1)
     for row in tree["children"]:
+        if row["type"] != "row":
+            assert plain(row) == "|"
+            continue
         assert row["props"]["gap"] == 1
         children = row["children"]
         assert plain(children[0]) != "|" and plain(children[-1]) != "|"
@@ -118,8 +125,11 @@ assert replies[6]["error"]["code"] == -32602
 tree = json.loads(replies[7]["result"]["contents"][0]["text"])
 labels = labels_of(replies[7])
 assert labels[:4] == ["🤖 GPT-6 (high)", "📁 work", "🧠 █████████░ 85%", "124k/200k"]
-assert len(tree["children"]) == 2
+assert len(tree["children"]) == 3
+assert plain(tree["children"][1]) == "|"
 for row in tree["children"]:
+    if row["type"] != "row":
+        continue
     assert row["props"]["gap"] == 1
     assert all(plain(child) == "|" for child in row["children"][1::2])
 assert tree["children"][0]["props"]["wrap"] == "nowrap"
@@ -172,13 +182,14 @@ zero_states = [
     snapshot("zero", "GPT-6", "C:/work", percentage) for percentage in (0, None)
 ] + [{"thread": {"usage": {"context": {}}}}, {"thread": {"usage": {}}},
      {"thread": {}}, {}]
+zero_states += [{"thread": {"model": {"display_name": "GPT-6"}}},
+                {"thread": {"workspace": {"cwd": "C:/work"}}}]
 for reply in run([("resources/read", read(state)) for state in zero_states]):
     assert labels_of(reply)[-1] == "🧠 ░░░░░░░░░░ 0%"
+    assert row_text(tree_of(reply)) == " | ".join(labels_of(reply))
     assert styled(tree_of(reply), "░░░░░░░░░░", color="status-metadata")
     assert styled(tree_of(reply), " 0%", color="green")
 print("RENDER TREE: " + json.dumps(tree, ensure_ascii=False))
-print("RENDER TEXT (each group shown on its own line):")
-for row in tree["children"]:
-    print(row_text(row))
+print("RENDER TEXT: " + row_text(tree))
 home.rmdir()
 print("PASS: MCP handshake, tools/list, resource reads, grouped layout/styles, missing optional fields, thread switch, invalid URI, rate limit cache, multiple limits")

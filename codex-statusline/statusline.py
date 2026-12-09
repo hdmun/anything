@@ -134,10 +134,13 @@ def render(state):
     cost = usage.get("cost", {}).get("total_cost_usd")
     if cost is not None:
         add(metrics, "💰 ", text(f"${cost:.2f}", "green"))
-    return {"type": "row", "props": {"gap": 2, "wrap": "wrap"}, "children": [
+    groups = [
         {"type": "row", "props": {"gap": 1, "wrap": wrap}, "children": items}
         for items, wrap in ((identity, "nowrap"), (metrics, "wrap")) if items
-    ]}
+    ]
+    if identity and metrics:
+        groups.insert(1, text("|"))
+    return {"type": "row", "props": {"gap": 1, "wrap": "wrap"}, "children": groups}
 
 
 def respond(method, params):
