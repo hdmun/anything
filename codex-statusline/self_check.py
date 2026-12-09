@@ -9,6 +9,7 @@ import tempfile
 import time
 
 
+sys.stdout.reconfigure(encoding="utf-8")
 provider = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("statusline.py")
 uri = "ui://codex-statusline/footer"
 
@@ -61,9 +62,26 @@ def run(requests):
     return [json.loads(line) for line in result.stdout.splitlines()]
 
 
+def plain(node):
+    if isinstance(node, str):
+        return node
+    return "".join(plain(child) for child in node.get("children", []))
+
+
+def tree_of(reply):
+    return json.loads(reply["result"]["contents"][0]["text"])
+
+
 def labels_of(reply):
-    tree = json.loads(reply["result"]["contents"][0]["text"])
-    return [child["children"][0] for child in tree["children"] if isinstance(child, dict)]
+    return [plain(item) for row in tree_of(reply)["children"]
+            for item in row["children"] if plain(item) != " | "]
+
+
+def styled(node, label, **props):
+    if isinstance(node, str):
+        return False
+    return (plain(node) == label and all(node.get("props", {}).get(k) == v for k, v in props.items())
+            or any(styled(child, label, **props) for child in node.get("children", [])))
 
 
 replies = run(requests)
@@ -85,31 +103,63 @@ for reply, labels in zip(replies[2:6], expected):
     assert resource["uri"] == uri
     assert resource["mimeType"] == "application/json"
     tree = json.loads(resource["text"])
-    assert tree["type"] == "row" and tree["props"]["gap"] == 1
-    assert [child["children"][0] for child in tree["children"] if isinstance(child, dict)] == labels
+    assert tree["type"] == "row" and tree["props"] == {"gap": 2, "wrap": "wrap"}
+    assert labels_of(reply) == labels
+    assert all(plain(row) and not plain(row).startswith(" | ") and not plain(row).endswith(" | ")
+               for row in tree["children"])
 assert replies[6]["error"]["code"] == -32602
 tree = json.loads(replies[7]["result"]["contents"][0]["text"])
-items = [child for child in tree["children"] if isinstance(child, dict)]
-labels = [child["children"][0] for child in items]
+labels = labels_of(replies[7])
 assert labels[:4] == ["🤖 GPT-6 (high)", "📁 work", "🧠 █████████░ 85%", "124k/200k"]
-assert items[2]["props"]["color"] == "red"
-assert labels[4].startswith("⏳ codex 5h0m 30% (🔄 2h")
-assert labels[5:] == ["⏳ codex 7d0h 100%", "💰 $1.23"]
-assert items[4]["props"]["color"] == "green"
-assert items[5]["props"]["color"] == "red"
+assert len(tree["children"]) == 2
+assert tree["children"][0]["props"]["wrap"] == "nowrap"
+assert plain(tree["children"][0]) == "🤖 GPT-6 (high) | 📁 work"
+assert labels[4].startswith("⏳ codex 5h 30% (🔄 2h")
+assert labels[4].endswith("  7d 100%")
+assert labels[5:] == ["💰 $1.23"]
+assert plain(tree).count("⏳") == 1 and plain(tree).count("codex") == 1
+assert styled(tree, "GPT-6", color="status-model", weight="bold")
+assert styled(tree, " (high)", color="status-metadata")
+assert styled(tree, " | ", color="status-metadata")
+assert styled(tree, "░", color="status-metadata")
+assert styled(tree, " 85%", color="red")
+assert styled(tree, "30%", color="green") and styled(tree, "100%", color="red")
+assert styled(tree, "124k/200k", color="status-metadata")
+assert styled(tree, "$1.23", color="green")
+assert styled(tree, labels[4][labels[4].index(" (🔄"):labels[4].index("  7d")], color="status-metadata")
 # no rate_limits in the snapshot -> last saved value from the cache
 assert json.loads(cache.read_text(encoding="utf-8")) == rich["account"]["rate_limits"]
 cached = labels_of(replies[8])
-assert cached[3].startswith("⏳ codex 5h0m 30% (🔄 2h") and cached[4] == "⏳ codex 7d0h 100%"
+assert cached[3].startswith("⏳ codex 5h 30% (🔄 2h") and cached[3].endswith("  7d 100%")
 # cached window whose reset time has passed -> 0%, no reset time
 stale = json.loads(cache.read_text(encoding="utf-8"))
 stale[0]["primary_limit"]["resets_at"] = time.time() - 60
 cache.write_text(json.dumps(stale), encoding="utf-8")
 assert labels_of(run([("initialize", {}), requests[2]])[1])[3:] == [
-    "⏳ codex 5h0m 0%", "⏳ codex 7d0h 100%"]
+    "⏳ codex 5h 0%  7d 100%"]
 # broken cache -> limits omitted, statusline still renders
 cache.write_text("{broken", encoding="utf-8")
 assert labels_of(run([("initialize", {}), requests[2]])[1]) == expected[0]
+# Multiple accounts/windows retain their names; missing durations remain distinguishable.
+limits_only = {"account": {"rate_limits": [
+    {"limit_name": "review", "primary_limit": {"used_percent": 50, "window_minutes": 90},
+     "secondary_limit": {"used_percent": 80}},
+    {"limit_id": "codex", "secondary_limit": {"used_percent": -5, "window_minutes": 30}},
+    {"limit_id": "empty"},
+]}}
+reply, = run([("resources/read", read(limits_only))])
+assert labels_of(reply) == ["⏳ review 1h30m 50%  secondary 80%", "⏳ codex 30m 0%"]
+assert len(tree_of(reply)["children"]) == 1
+assert styled(tree_of(reply), "50%", color="yellow")
+assert styled(tree_of(reply), "80%", color="red")
 cache.unlink()
+reply, = run([("resources/read", read({"thread": {"usage": {
+    "context": {"used_tokens": 0, "context_window_size": 200000},
+    "cost": {"total_cost_usd": 0}}}}))])
+assert labels_of(reply) == ["0/200k", "💰 $0.00"]
+print("RENDER TREE: " + json.dumps(tree, ensure_ascii=False))
+print("RENDER TEXT (each group shown on its own line):")
+for row in tree["children"]:
+    print(plain(row))
 home.rmdir()
-print("PASS: MCP handshake, tools/list, resource reads, missing optional fields, thread switch, invalid URI, rate limit cache")
+print("PASS: MCP handshake, tools/list, resource reads, grouped layout/styles, missing optional fields, thread switch, invalid URI, rate limit cache, multiple limits")

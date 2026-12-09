@@ -75,53 +75,70 @@ def span(seconds):
 def render(state):
     """Use the displayed thread's snapshot; limits fall back to the cache; omit unavailable values."""
     thread = state.get("thread", {})
-    children = []
+    identity, metrics = [], []
 
-    def add(label, color):
-        if children:
-            children.append("|")
-        children.append({"type": "text", "props": {"color": color}, "children": [label]})
+    def text(label, color="status-metadata", **props):
+        return {"type": "text", "props": {"color": color, **props}, "children": [label]}
+
+    def add(items, *parts):
+        if items:
+            items.append(text(" | "))
+        items.append({"type": "text", "children": list(parts)})
 
     model = thread.get("model", {})
     if model.get("display_name"):
-        label = "🤖 " + model["display_name"]
+        parts = ["🤖 ", text(model["display_name"], "status-model", weight="bold")]
         if model.get("reasoning_level"):
-            label += f" ({model['reasoning_level']})"
-        add(label, "status-model")
+            parts.append(text(f" ({model['reasoning_level']})"))
+        add(identity, *parts)
     if cwd := thread.get("workspace", {}).get("cwd"):
-        add("📁 " + (ntpath.basename(cwd.rstrip("/\\")) or cwd), "status-path")
+        add(identity, "📁 ", text(ntpath.basename(cwd.rstrip("/\\")) or cwd, "status-path"))
     usage = thread.get("usage", {})
     context = usage.get("context", {})
     percentage = context.get("used_percentage")
     if percentage is not None:
         filled = int(max(0, min(100, percentage)) / 10 + 0.5)
-        add(f"🧠 {'█' * filled}{'░' * (10 - filled)} {percentage:.0f}%", level(percentage))
+        add(metrics, "🧠 ", text("█" * filled, level(percentage)),
+            text("░" * (10 - filled)), text(f" {percentage:.0f}%", level(percentage)))
     used, size = context.get("used_tokens"), context.get("context_window_size")
     if used is not None and size is not None:
-        add(f"{tokens(used)}/{tokens(size)}", "status-metadata")
+        add(metrics, text(f"{tokens(used)}/{tokens(size)}"))
     limits, from_cache = rate_limits(state)
     now = time.time()
     for limit in limits:
+        windows = []
         for key in ("primary_limit", "secondary_limit"):
             window = limit.get(key)
             if not window:
                 continue
-            name = limit.get("limit_name") or limit.get("limit_id") or "한도"
             duration = window.get("window_minutes")
-            if duration is not None:
-                name += " " + span(duration * 60)
+            if duration is None:
+                name = "primary" if key == "primary_limit" else "secondary"
+            elif duration and duration % 1440 == 0:
+                name = f"{duration // 1440}d"
+            elif duration and duration % 60 == 0:
+                name = f"{duration // 60}h"
+            else:
+                name = span(duration * 60)
             used = max(0, min(100, window["used_percent"]))
             resets_at = window.get("resets_at")
             if from_cache and resets_at is not None and resets_at <= now:
                 used, resets_at = 0, None  # cached window already reset
-            label = f"⏳ {name} {used:.0f}%"
+            if windows:
+                windows.append("  ")
+            windows.extend([name + " ", text(f"{used:.0f}%", level(used))])
             if resets_at is not None:
-                label += f" (🔄 {span(resets_at - now)})"
-            add(label, level(used))
+                windows.append(text(f" (🔄 {span(resets_at - now)})"))
+        if windows:
+            name = limit.get("limit_name") or limit.get("limit_id") or "한도"
+            add(metrics, "⏳ ", text(name + " "), *windows)
     cost = usage.get("cost", {}).get("total_cost_usd")
     if cost is not None:
-        add(f"💰 ${cost:.2f}", "green")
-    return {"type": "row", "props": {"gap": 1, "wrap": "wrap"}, "children": children}
+        add(metrics, "💰 ", text(f"${cost:.2f}", "green"))
+    return {"type": "row", "props": {"gap": 2, "wrap": "wrap"}, "children": [
+        {"type": "row", "props": {"gap": 0, "wrap": wrap}, "children": items}
+        for items, wrap in ((identity, "nowrap"), (metrics, "wrap")) if items
+    ]}
 
 
 def respond(method, params):
