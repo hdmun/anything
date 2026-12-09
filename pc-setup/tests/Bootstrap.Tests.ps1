@@ -199,6 +199,21 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $script:lines | Should -Contain '[부트스트랩] claude: 그대로'
     }
 
+    It 'Git.Git 있음·git 명령이 지금 PATH 에 없음 -> PATH 다시 읽고 찾으면 그대로, 설치 안 함' {
+        $script:pathRefreshed = $false
+        Mock Update-SessionPath { $script:pathRefreshed = $true }
+        Mock Test-CommandExists {
+            if ($Name -eq 'git') { return $script:pathRefreshed }
+            return $true
+        }
+
+        $ret = Invoke-Bootstrap
+        $ret | Should -Be 0
+        Should -Invoke Update-SessionPath -Times 1 -Exactly
+        Should -Invoke Invoke-Winget -Times 0 -Exactly
+        $script:lines | Should -Contain '[부트스트랩] Git: 그대로'
+    }
+
     It '옛 Git(winget 목록에 없음)만 있고 git 명령은 있음 -> 그래도 Git.Git 설치' {
         $script:gitInstalled = $false
         Mock Test-GitWingetInstalled { return $script:gitInstalled }
@@ -407,6 +422,18 @@ Describe 'Invoke-Bootstrap 에러 처리 (실패하면 뒤 단계 없음, 1, 안
 
             & $script:assertStopped (Invoke-Bootstrap)
             $script:lines | Should -Contain '[부트스트랩] Git: 실패: 설치 뒤에도 git 이 없다'
+        }
+    }
+
+    Context 'Git 단계 (Git.Git 은 있음)' {
+        It 'PATH 를 다시 읽어도 git 명령 없음 -> 실패: git 명령이 PATH 에 없다, 설치 안 함' {
+            Mock Test-CommandExists { if ($Name -eq 'git') { return $false }; return $true }
+
+            & $script:assertStopped (Invoke-Bootstrap)
+            $script:lines | Should -Contain '[부트스트랩] Git: 실패: git 명령이 PATH 에 없다'
+            Should -Invoke Update-SessionPath -Times 1 -Exactly
+            Should -Invoke Invoke-Winget -Times 0 -Exactly
+            Should -Invoke Get-AgentExePath -Times 0 -Exactly
         }
     }
 

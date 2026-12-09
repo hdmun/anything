@@ -275,6 +275,13 @@ function Invoke-Bootstrap {
 
     # 3. Git (winget Git.Git, machine scope; its installer asks UAC once)
     if (Test-GitWingetInstalled) {
+        if (-not (Test-CommandExists -Name 'git')) {
+            Update-SessionPath
+        }
+        if (-not (Test-CommandExists -Name 'git')) {
+            & $addResult 'Git' $statusFail ('git' + (New-Text @(0x0020,0xBA85,0xB839,0xC774,0x0020,0x0050,0x0041,0x0054,0x0048,0x0020,0xC5D0,0x0020,0xC5C6,0xB2E4))) # " is not on PATH"
+            return 1
+        }
         & $addResult 'Git' $statusSame
     } else {
         try {
