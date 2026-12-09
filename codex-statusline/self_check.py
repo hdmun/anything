@@ -68,13 +68,17 @@ def plain(node):
     return "".join(plain(child) for child in node.get("children", []))
 
 
+def row_text(row):
+    return (" " * row["props"]["gap"]).join(plain(child).strip() for child in row["children"])
+
+
 def tree_of(reply):
     return json.loads(reply["result"]["contents"][0]["text"])
 
 
 def labels_of(reply):
     return [plain(item) for row in tree_of(reply)["children"]
-            for item in row["children"] if plain(item) != " | "]
+            for item in row["children"] if plain(item) != "|"]
 
 
 def styled(node, label, **props):
@@ -105,22 +109,28 @@ for reply, labels in zip(replies[2:6], expected):
     tree = json.loads(resource["text"])
     assert tree["type"] == "row" and tree["props"] == {"gap": 2, "wrap": "wrap"}
     assert labels_of(reply) == labels
-    assert all(plain(row) and not plain(row).startswith(" | ") and not plain(row).endswith(" | ")
-               for row in tree["children"])
+    for row in tree["children"]:
+        assert row["props"]["gap"] == 1
+        children = row["children"]
+        assert plain(children[0]) != "|" and plain(children[-1]) != "|"
+        assert all(plain(child) == "|" for child in children[1::2])
 assert replies[6]["error"]["code"] == -32602
 tree = json.loads(replies[7]["result"]["contents"][0]["text"])
 labels = labels_of(replies[7])
 assert labels[:4] == ["🤖 GPT-6 (high)", "📁 work", "🧠 █████████░ 85%", "124k/200k"]
 assert len(tree["children"]) == 2
+for row in tree["children"]:
+    assert row["props"]["gap"] == 1
+    assert all(plain(child) == "|" for child in row["children"][1::2])
 assert tree["children"][0]["props"]["wrap"] == "nowrap"
-assert plain(tree["children"][0]) == "🤖 GPT-6 (high) | 📁 work"
+assert row_text(tree["children"][0]) == "🤖 GPT-6 (high) | 📁 work"
 assert labels[4].startswith("⏳ codex 5h 30% (🔄 2h")
 assert labels[4].endswith("  7d 100%")
 assert labels[5:] == ["💰 $1.23"]
 assert plain(tree).count("⏳") == 1 and plain(tree).count("codex") == 1
 assert styled(tree, "GPT-6", color="status-model", weight="bold")
 assert styled(tree, " (high)", color="status-metadata")
-assert styled(tree, " | ", color="status-metadata")
+assert styled(tree, "|", color="status-metadata")
 assert styled(tree, "░", color="status-metadata")
 assert styled(tree, " 85%", color="red")
 assert styled(tree, "30%", color="green") and styled(tree, "100%", color="red")
@@ -160,6 +170,6 @@ assert labels_of(reply) == ["0/200k", "💰 $0.00"]
 print("RENDER TREE: " + json.dumps(tree, ensure_ascii=False))
 print("RENDER TEXT (each group shown on its own line):")
 for row in tree["children"]:
-    print(plain(row))
+    print(row_text(row))
 home.rmdir()
 print("PASS: MCP handshake, tools/list, resource reads, grouped layout/styles, missing optional fields, thread switch, invalid URI, rate limit cache, multiple limits")

@@ -19,7 +19,7 @@ Codex CLI의 custom MCP statusline이다. `claude-statusline` 구현과 `agy-sta
 
 게이지는 10칸이며 사용률 50% 미만은 초록, 80% 미만은 노랑, 그 이상은 빨강이다. 한도도 쓴 %(`used_percent`)를 보이고 같은 기준으로 색을 고른다. ANSI 대신 UI tree 색상을 사용한다. 모델명은 굵게, effort·토큰·리셋 시간·빈 게이지·구분자는 `status-metadata` 색상으로 표시한다. UI schema에 dim 속성이 없어 보조 색상으로 구별한다. 한도는 이름과 모래시계를 묶음마다 한 번만 표시하며, 기간은 `5h`·`7d`로 줄인다. 복수 한도는 각각 이름을 유지한다.
 
-타입 정의에 수직 레이아웃이 없어 고정 두 줄을 보장하지 않는다. 바깥 `row(gap=2, wrap=wrap)` 아래 모델/폴더 `row(gap=0, wrap=nowrap)`와 사용량 `row(gap=0, wrap=wrap)`를 둔다. 그룹 사이에는 구분자를 넣지 않으며, 없는 그룹은 생략한다. 좁은 터미널에서는 자동 줄바꿈한다. 별도 git 명령이나 transcript 탐색은 하지 않는다.
+타입 정의에 수직 레이아웃이 없어 고정 두 줄을 보장하지 않는다. 바깥 `row(gap=2, wrap=wrap)` 아래 모델/폴더 `row(gap=1, wrap=nowrap)`와 사용량 `row(gap=1, wrap=wrap)`를 둔다. 렌더러가 각 항목의 가장자리 공백을 제거하므로 구분자 텍스트는 `|`만 두고 `gap=1`로 좌우 한 칸을 확보한다. 그룹 사이에는 구분자를 넣지 않으며, 없는 그룹은 생략한다. 좁은 터미널에서는 자동 줄바꿈한다. 별도 git 명령이나 transcript 탐색은 하지 않는다.
 
 공식 `create-statusline` 스킬의 `assets/statusline.py` starter를 재사용했다. 매 `resources/read` 요청의 스냅샷을 사용하므로 스레드별 상태를 저장하지 않는다. 예외는 계정 한도 하나다. `account.rate_limits` 는 세션 첫 응답 전 등에는 스냅샷에 없으므로, 받을 때마다(값이 바뀌었을 때만) 저장해 두고 없을 때 마지막 값을 보인다. 리셋 시각이 지난 창은 0%, 리셋 시간 없음으로 보인다. 캐시: `CODEX_HOME`(MCP 프로세스에 없으면 설치 위치 `<CODEX_HOME>/statusline/` 의 상위, 그것도 아니면 `~/.codex`)의 `statusline-rate-limits.json`. 읽기·쓰기 실패는 무시한다.
 

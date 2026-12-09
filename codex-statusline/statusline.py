@@ -82,7 +82,7 @@ def render(state):
 
     def add(items, *parts):
         if items:
-            items.append(text(" | "))
+            items.append(text("|"))
         items.append({"type": "text", "children": list(parts)})
 
     model = thread.get("model", {})
@@ -136,7 +136,7 @@ def render(state):
     if cost is not None:
         add(metrics, "💰 ", text(f"${cost:.2f}", "green"))
     return {"type": "row", "props": {"gap": 2, "wrap": "wrap"}, "children": [
-        {"type": "row", "props": {"gap": 0, "wrap": wrap}, "children": items}
+        {"type": "row", "props": {"gap": 1, "wrap": wrap}, "children": items}
         for items, wrap in ((identity, "nowrap"), (metrics, "wrap")) if items
     ]}
 
