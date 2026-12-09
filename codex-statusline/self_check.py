@@ -98,9 +98,9 @@ assert tool["_meta"]["openai/ui"]["entrypoints"] == [
 ]
 expected = [
     ["🤖 GPT-6 (high)", "📁 one", "🧠 ████░░░░░░ 42%"],
-    ["🤖 GPT-6", "📁 one"],
+    ["🤖 GPT-6", "📁 one", "🧠 ░░░░░░░░░░ 0%"],
     ["🤖 GPT-6 mini (high)", "📁 two", "🧠 ░░░░░░░░░░ 0%"],
-    [],
+    ["🧠 ░░░░░░░░░░ 0%"],
 ]
 for reply, labels in zip(replies[2:6], expected):
     resource, = reply["result"]["contents"]
@@ -158,7 +158,7 @@ limits_only = {"account": {"rate_limits": [
     {"limit_id": "empty"},
 ]}}
 reply, = run([("resources/read", read(limits_only))])
-assert labels_of(reply) == ["⏳ review 1h30m 50%  secondary 80%", "⏳ codex 30m 0%"]
+assert labels_of(reply) == ["🧠 ░░░░░░░░░░ 0%", "⏳ review 1h30m 50%  secondary 80%", "⏳ codex 30m 0%"]
 assert len(tree_of(reply)["children"]) == 1
 assert styled(tree_of(reply), "50%", color="yellow")
 assert styled(tree_of(reply), "80%", color="red")
@@ -166,7 +166,16 @@ cache.unlink()
 reply, = run([("resources/read", read({"thread": {"usage": {
     "context": {"used_tokens": 0, "context_window_size": 200000},
     "cost": {"total_cost_usd": 0}}}}))])
-assert labels_of(reply) == ["0/200k", "💰 $0.00"]
+assert labels_of(reply) == ["🧠 ░░░░░░░░░░ 0%", "0/200k", "💰 $0.00"]
+# Explicit zero/null and missing percentage/context/usage/thread always show an empty gauge.
+zero_states = [
+    snapshot("zero", "GPT-6", "C:/work", percentage) for percentage in (0, None)
+] + [{"thread": {"usage": {"context": {}}}}, {"thread": {"usage": {}}},
+     {"thread": {}}, {}]
+for reply in run([("resources/read", read(state)) for state in zero_states]):
+    assert labels_of(reply)[-1] == "🧠 ░░░░░░░░░░ 0%"
+    assert styled(tree_of(reply), "░░░░░░░░░░", color="status-metadata")
+    assert styled(tree_of(reply), " 0%", color="green")
 print("RENDER TREE: " + json.dumps(tree, ensure_ascii=False))
 print("RENDER TEXT (each group shown on its own line):")
 for row in tree["children"]:

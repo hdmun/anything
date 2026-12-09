@@ -1,6 +1,6 @@
 # Codex statusline
 
-Codex CLI의 custom MCP statusline이다. `claude-statusline` 구현과 `agy-statusline/PROMPT.md`의 표시 방식을 참고했다. 외부 의존성 없이 Python 3로 실행한다. 없는 값은 생략한다.
+Codex CLI의 custom MCP statusline이다. `claude-statusline` 구현과 `agy-statusline/PROMPT.md`의 표시 방식을 참고했다. 외부 의존성 없이 Python 3로 실행한다. 컨텍스트 사용률이 없거나 `null`이면 `🧠 ░░░░░░░░░░ 0%`를 표시한다. 나머지 없는 값은 생략한다.
 
 ```text
 🤖 GPT-6 (high) | 📁 anything
@@ -65,4 +65,4 @@ python codex-statusline/self_check.py "$env:USERPROFILE/.codex/statusline/status
 codex mcp get codex-statusline
 ```
 
-검증은 실제 stdio 프로세스에서 초기화·도구 광고·대표 스냅샷·그룹 구성과 색상/강조·optional 누락·연속 스레드 변경·잘못된 URI·한도 캐시(리셋 지남, 깨진 파일 포함)·복수 한도를 확인하고 대표 렌더 트리와 텍스트를 출력한다. 캐시는 임시 `CODEX_HOME` 에 쓴다. 실제 TUI 표시는 위 선택 절차를 거쳐 별도로 확인한다.
+검증은 실제 stdio 프로세스에서 초기화·도구 광고·대표 스냅샷·그룹 구성과 색상/강조·사용률 0/null 및 percentage/context/usage/thread 누락·optional 누락·연속 스레드 변경·잘못된 URI·한도 캐시(리셋 지남, 깨진 파일 포함)·복수 한도를 확인하고 대표 렌더 트리와 텍스트를 출력한다. 캐시는 임시 `CODEX_HOME` 에 쓴다. 실제 TUI 표시는 위 선택 절차를 거쳐 별도로 확인한다.

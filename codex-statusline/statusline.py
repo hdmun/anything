@@ -73,7 +73,7 @@ def span(seconds):
 
 
 def render(state):
-    """Use the displayed thread's snapshot; limits fall back to the cache; omit unavailable values."""
+    """Use the displayed thread's snapshot; limits fall back to the cache; default context usage to zero."""
     thread = state.get("thread", {})
     identity, metrics = [], []
 
@@ -95,11 +95,10 @@ def render(state):
         add(identity, "📁 ", text(ntpath.basename(cwd.rstrip("/\\")) or cwd, "status-path"))
     usage = thread.get("usage", {})
     context = usage.get("context", {})
-    percentage = context.get("used_percentage")
-    if percentage is not None:
-        filled = int(max(0, min(100, percentage)) / 10 + 0.5)
-        add(metrics, "🧠 ", text("█" * filled, level(percentage)),
-            text("░" * (10 - filled)), text(f" {percentage:.0f}%", level(percentage)))
+    percentage = context.get("used_percentage") or 0
+    filled = int(max(0, min(100, percentage)) / 10 + 0.5)
+    add(metrics, "🧠 ", text("█" * filled, level(percentage)),
+        text("░" * (10 - filled)), text(f" {percentage:.0f}%", level(percentage)))
     used, size = context.get("used_tokens"), context.get("context_window_size")
     if used is not None and size is not None:
         add(metrics, text(f"{tokens(used)}/{tokens(size)}"))
