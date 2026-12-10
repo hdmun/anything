@@ -82,8 +82,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         Mock Update-SessionPath {}
         Mock Test-CommandExists { return $true }
         Mock Get-AgentExePath { return $Agent }
-        Mock Get-GitLatestTag { throw 'should not be called' }
-        Mock Install-GitForWindows { throw 'should not be called' }
+        Mock Test-GitWingetInstalled { return $true }
         Mock Install-AgentCli { throw 'should not be called' }
         Mock Invoke-Winget { throw 'should not be called' }
         Mock Invoke-Git { return 0 }
@@ -120,7 +119,6 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 그대로'
         $script:lines | Should -Contain '[부트스트랩] claude: 그대로'
         $script:lines | Should -Contain '[부트스트랩] clone: 그대로'
-        Should -Invoke Install-GitForWindows -Times 0 -Exactly
         Should -Invoke Invoke-Winget -Times 0 -Exactly
         Should -Invoke Install-AgentCli -Times 0 -Exactly
         Should -Invoke Invoke-Git -Times 0 -Exactly
@@ -186,24 +184,45 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         (& $script:guidanceLines).Count | Should -Be 0
     }
 
-    It 'Git 만 없음 -> 최신 태그로 Install-GitForWindows, Update-SessionPath, Git 바꿈' {
+    It 'Git.Git 없음 -> winget install --id Git.Git (machine 범위), Update-SessionPath, Git 바꿈' {
         $script:gitInstalled = $false
-        Mock Test-CommandExists {
-            if ($Name -eq 'git') { return $script:gitInstalled }
-            return $true
-        }
-        Mock Get-GitLatestTag { return 'v2.47.1.windows.1' }
-        $script:capturedTag = $null
-        Mock Install-GitForWindows { $script:capturedTag = $Tag; $script:gitInstalled = $true; return 0 }
+        Mock Test-GitWingetInstalled { return $script:gitInstalled }
+        $script:wingetArgs = $null
+        Mock Invoke-Winget { $script:wingetArgs = $Arguments; $script:gitInstalled = $true; return 0 }
 
         $ret = Invoke-Bootstrap
         $ret | Should -Be 0
-        $script:capturedTag | Should -Be 'v2.47.1.windows.1'
+        ($script:wingetArgs -join ' ') | Should -Be 'install --id Git.Git --source winget --exact --scope machine --silent --accept-package-agreements --accept-source-agreements'
         Should -Invoke Update-SessionPath -Times 1 -Exactly
         $script:lines | Should -Contain '[부트스트랩] Git: 바꿈'
         $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 그대로'
         $script:lines | Should -Contain '[부트스트랩] claude: 그대로'
+    }
+
+    It 'Git.Git 있음·git 명령이 지금 PATH 에 없음 -> PATH 다시 읽고 찾으면 그대로, 설치 안 함' {
+        $script:pathRefreshed = $false
+        Mock Update-SessionPath { $script:pathRefreshed = $true }
+        Mock Test-CommandExists {
+            if ($Name -eq 'git') { return $script:pathRefreshed }
+            return $true
+        }
+
+        $ret = Invoke-Bootstrap
+        $ret | Should -Be 0
+        Should -Invoke Update-SessionPath -Times 1 -Exactly
         Should -Invoke Invoke-Winget -Times 0 -Exactly
+        $script:lines | Should -Contain '[부트스트랩] Git: 그대로'
+    }
+
+    It '옛 Git(winget 목록에 없음)만 있고 git 명령은 있음 -> 그래도 Git.Git 설치' {
+        $script:gitInstalled = $false
+        Mock Test-GitWingetInstalled { return $script:gitInstalled }
+        Mock Invoke-Winget { $script:gitInstalled = $true; return 0 }
+
+        $ret = Invoke-Bootstrap
+        $ret | Should -Be 0
+        Should -Invoke Invoke-Winget -Times 1 -Exactly
+        $script:lines | Should -Contain '[부트스트랩] Git: 바꿈'
     }
 
     It 'pwsh 만 없음 -> winget install --id Microsoft.PowerShell (사용자 범위 인자), Update-SessionPath, 바꿈' {
@@ -221,7 +240,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         Should -Invoke Update-SessionPath -Times 1 -Exactly
         $script:lines | Should -Contain '[부트스트랩] Git: 그대로'
         $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 바꿈'
-        Should -Invoke Install-GitForWindows -Times 0 -Exactly
+        Should -Invoke Invoke-Winget -Times 1 -Exactly
     }
 
     It '에이전트 CLI 만 없음 -> Install-AgentCli -Agent claude, Update-SessionPath, 바꿈' {
@@ -354,8 +373,7 @@ Describe 'Invoke-Bootstrap 에러 처리 (실패하면 뒤 단계 없음, 1, 안
         Mock Update-SessionPath {}
         Mock Test-CommandExists { return $true }
         Mock Get-AgentExePath { return $Agent }
-        Mock Get-GitLatestTag { return 'v2.47.1.windows.1' }
-        Mock Install-GitForWindows { throw 'should not be called' }
+        Mock Test-GitWingetInstalled { return $true }
         Mock Install-AgentCli { throw 'should not be called' }
         Mock Invoke-Winget { throw 'should not be called' }
         Mock Invoke-Git { throw 'should not be called' }
@@ -369,39 +387,53 @@ Describe 'Invoke-Bootstrap 에러 처리 (실패하면 뒤 단계 없음, 1, 안
 
     Context 'Git 단계' {
         BeforeEach {
-            Mock Test-CommandExists { if ($Name -eq 'git') { return $false }; return $true }
+            Mock Test-GitWingetInstalled { return $false }
         }
 
-        It '최신 태그 읽기 예외 -> 실패: 이유' {
-            Mock Get-GitLatestTag { throw 'redirect failed' }
+        It 'winget 예외 -> 실패: 이유' {
+            Mock Invoke-Winget { throw 'winget crashed' }
 
             & $script:assertStopped (Invoke-Bootstrap)
-            $script:lines | Should -Contain '[부트스트랩] Git: 실패: redirect failed'
-            Should -Invoke Install-GitForWindows -Times 0 -Exactly
+            $script:lines | Should -Contain '[부트스트랩] Git: 실패: winget crashed'
             Should -Invoke Get-AgentExePath -Times 0 -Exactly
         }
 
-        It '최신 태그가 빈 값 -> 실패: 최신 태그를 읽지 못했다' {
-            Mock Get-GitLatestTag { return '' }
-
-            & $script:assertStopped (Invoke-Bootstrap)
-            $script:lines | Should -Contain '[부트스트랩] Git: 실패: 최신 태그를 읽지 못했다'
-        }
-
-        It '설치 종료 코드 5 -> 실패: Git 설치 종료 코드 5' {
-            Mock Install-GitForWindows { return 5 }
+        It '설치 종료 코드 0 아님(UAC 거부 등) -> 실패: Git 설치 종료 코드 n' {
+            Mock Invoke-Winget { return 5 }
 
             & $script:assertStopped (Invoke-Bootstrap)
             $script:lines | Should -Contain '[부트스트랩] Git: 실패: Git 설치 종료 코드 5'
             Should -Invoke Get-AgentExePath -Times 0 -Exactly
         }
 
-        It '설치 뒤에도 git 없음 -> 실패: 설치 뒤에도 git 이 없다' {
-            Mock Install-GitForWindows { return 0 }
+        It '설치 뒤에도 Git.Git 이 winget 목록에 없음 -> 실패: 설치 뒤에도 git 이 없다' {
+            Mock Invoke-Winget { return 0 }
 
             & $script:assertStopped (Invoke-Bootstrap)
             $script:lines | Should -Contain '[부트스트랩] Git: 실패: 설치 뒤에도 git 이 없다'
             Should -Invoke Update-SessionPath -Times 1 -Exactly
+        }
+
+        It '설치 뒤 winget 목록에는 있지만 git 명령이 없음 -> 실패: 설치 뒤에도 git 이 없다' {
+            $script:gitInstalled = $false
+            Mock Test-GitWingetInstalled { return $script:gitInstalled }
+            Mock Invoke-Winget { $script:gitInstalled = $true; return 0 }
+            Mock Test-CommandExists { if ($Name -eq 'git') { return $false }; return $true }
+
+            & $script:assertStopped (Invoke-Bootstrap)
+            $script:lines | Should -Contain '[부트스트랩] Git: 실패: 설치 뒤에도 git 이 없다'
+        }
+    }
+
+    Context 'Git 단계 (Git.Git 은 있음)' {
+        It 'PATH 를 다시 읽어도 git 명령 없음 -> 실패: git 명령이 PATH 에 없다, 설치 안 함' {
+            Mock Test-CommandExists { if ($Name -eq 'git') { return $false }; return $true }
+
+            & $script:assertStopped (Invoke-Bootstrap)
+            $script:lines | Should -Contain '[부트스트랩] Git: 실패: git 명령이 PATH 에 없다'
+            Should -Invoke Update-SessionPath -Times 1 -Exactly
+            Should -Invoke Invoke-Winget -Times 0 -Exactly
+            Should -Invoke Get-AgentExePath -Times 0 -Exactly
         }
     }
 
@@ -507,36 +539,6 @@ Describe '하위 함수 단위 테스트 (실제 외부 명령 호출 없음)' {
         $script:appxCalls.Count | Should -Be 2
         $script:appxCalls[0] | Should -Be 'dep1.appx'
         $script:appxCalls[1] | Should -Be 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
-    }
-
-    It 'Get-GitInstallerName: 태그를 64비트 설치 파일 이름으로 바꾼다' {
-        Get-GitInstallerName -Tag 'v2.47.1.windows.1' | Should -Be 'Git-2.47.1-64-bit.exe'
-        Get-GitInstallerName -Tag 'v2.47.1.windows.2' | Should -Be 'Git-2.47.1.2-64-bit.exe'
-        { Get-GitInstallerName -Tag 'v2.47.1' } | Should -Throw
-    }
-
-    It 'Install-GitForWindows: 그 태그의 설치 파일을 받아 비관리자 무인 설치 인자로 실행하고 종료 코드를 돌려준다' {
-        $script:webUri = $null
-        Mock Invoke-WebRequest {
-            param([string]$Uri, [string]$OutFile)
-            $script:webUri = $Uri
-            [System.IO.File]::WriteAllText($OutFile, 'dummy')
-        }
-        $script:procArgs = $null
-        $script:procVerb = $null
-        Mock Start-Process {
-            $script:procArgs = $ArgumentList
-            $script:procVerb = $Verb
-            return [pscustomobject]@{ ExitCode = 3 }
-        }
-
-        $code = Install-GitForWindows -Tag 'v2.47.1.windows.1'
-        $code | Should -Be 3
-        $script:webUri | Should -Be 'https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe'
-        $expectedDir = Join-Path $env:LOCALAPPDATA 'Programs\Git'
-        ($script:procArgs -join ' ') | Should -Be "/VERYSILENT /NORESTART /DIR=`"$expectedDir`" /o:PathOption=Cmd"
-        ($script:procArgs -join ' ') | Should -Not -Match 'CURRENTUSER'
-        $script:procVerb | Should -BeNullOrEmpty
     }
 
     It 'Get-AgentInstallUrl: 에이전트마다 공식 install.ps1 주소' {

@@ -1,6 +1,7 @@
 # pc-setup/bootstrap.ps1 - Windows PowerShell 5.1 (pwsh 7 compatible)
 # Prepares winget, Git, pwsh, one agent CLI and the repository, then prints
-# the two commands a person types to start the setup. It never elevates.
+# the two commands a person types to start the setup. It never elevates itself;
+# only the Git for Windows installer asks UAC once when Git.Git is missing.
 # Default (main branch, claude, no arguments):
 #   irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1 | iex
 # With arguments (e.g. another agent or a pushed branch):
@@ -123,59 +124,12 @@ function Register-WingetFamily {
     Add-AppxPackage -RegisterByFamilyName -MainPackage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -ErrorAction Stop
 }
 
-# Reads the tag (e.g. v2.47.1.windows.1) from the redirect of releases/latest.
-function Get-GitLatestTag {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $request = [System.Net.HttpWebRequest]::Create('https://github.com/git-for-windows/git/releases/latest')
-    $request.Method = 'HEAD'
-    $request.AllowAutoRedirect = $false
-    $request.UserAgent = 'anything-pc-setup-bootstrap'
-    $response = $request.GetResponse()
-    try {
-        $location = [string]$response.Headers['Location']
-    } finally {
-        $response.Close()
-    }
-    if ($location -match '/releases/tag/(v[^/?#]+)$') {
-        return $Matches[1]
-    }
-    return ''
-}
-
-# Maps a Git for Windows tag to its 64-bit installer file name.
-# v2.47.1.windows.1 -> Git-2.47.1-64-bit.exe, v2.47.1.windows.2 -> Git-2.47.1.2-64-bit.exe
-function Get-GitInstallerName {
-    param([string]$Tag)
-    if ($Tag -notmatch '^v(\d+\.\d+\.\d+)\.windows\.(\d+)$') {
-        throw "Unexpected Git for Windows tag: $Tag"
-    }
-    $version = $Matches[1]
-    if ([int]$Matches[2] -gt 1) {
-        $version = "$version.$($Matches[2])"
-    }
-    return "Git-$version-64-bit.exe"
-}
-
-function Install-GitForWindows {
-    param([string]$Tag)
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $prevProgress = $ProgressPreference
-    $ProgressPreference = 'SilentlyContinue'
-    $fileName = Get-GitInstallerName -Tag $Tag
-    $installerPath = Join-Path $env:TEMP ("pc-setup-" + [System.Guid]::NewGuid().ToString() + "-" + $fileName)
-    try {
-        $uri = "https://github.com/git-for-windows/git/releases/download/$Tag/$fileName"
-        Invoke-WebRequest -Uri $uri -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
-        $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Git'
-        $installerArgs = "/VERYSILENT /NORESTART /DIR=`"$installDir`" /o:PathOption=Cmd"
-        $proc = Start-Process -FilePath $installerPath -ArgumentList $installerArgs -Wait -PassThru
-        return [int]$proc.ExitCode
-    } finally {
-        $ProgressPreference = $prevProgress
-        if (Test-Path -LiteralPath $installerPath) {
-            Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue
-        }
-    }
+# Git for Windows from winget (Git.Git). Its installer is inno with
+# ElevationRequirement: elevatesSelf, so it asks UAC once and installs for all
+# users (https://github.com/microsoft/winget-pkgs/tree/master/manifests/g/Git/Git).
+function Test-GitWingetInstalled {
+    & winget list --id Git.Git --exact --source winget --accept-source-agreements | Out-Null
+    return ($LASTEXITCODE -eq 0)
 }
 
 function Get-AgentInstallUrl {
@@ -319,22 +273,19 @@ function Invoke-Bootstrap {
         }
     }
 
-    # 3. Git (user scope, no elevation)
-    if (Test-CommandExists -Name 'git') {
+    # 3. Git (winget Git.Git, machine scope; its installer asks UAC once)
+    if (Test-GitWingetInstalled) {
+        if (-not (Test-CommandExists -Name 'git')) {
+            Update-SessionPath
+        }
+        if (-not (Test-CommandExists -Name 'git')) {
+            & $addResult 'Git' $statusFail ('git' + (New-Text @(0x0020,0xBA85,0xB839,0xC774,0x0020,0x0050,0x0041,0x0054,0x0048,0x0020,0xC5D0,0x0020,0xC5C6,0xB2E4))) # " is not on PATH"
+            return 1
+        }
         & $addResult 'Git' $statusSame
     } else {
         try {
-            $tag = Get-GitLatestTag
-        } catch {
-            & $addResult 'Git' $statusFail $_.Exception.Message
-            return 1
-        }
-        if ([string]::IsNullOrWhiteSpace($tag)) {
-            & $addResult 'Git' $statusFail (New-Text @(0xCD5C,0xC2E0,0x0020,0xD0DC,0xADF8,0xB97C,0x0020,0xC77D,0xC9C0,0x0020,0xBABB,0xD588,0xB2E4)) # latest tag unreadable
-            return 1
-        }
-        try {
-            $gitInstallCode = Install-GitForWindows -Tag $tag
+            $gitInstallCode = Invoke-Winget -Arguments @('install', '--id', 'Git.Git', '--source', 'winget', '--exact', '--scope', 'machine', '--silent', '--accept-package-agreements', '--accept-source-agreements')
         } catch {
             & $addResult 'Git' $statusFail $_.Exception.Message
             return 1
@@ -344,7 +295,7 @@ function Invoke-Bootstrap {
             return 1
         }
         Update-SessionPath
-        if (-not (Test-CommandExists -Name 'git')) {
+        if (-not (Test-GitWingetInstalled) -or -not (Test-CommandExists -Name 'git')) {
             & $addResult 'Git' $statusFail (& $missingDetail 'git')
             return 1
         }
