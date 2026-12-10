@@ -53,7 +53,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 - [ ] relay 플러그인: 설정 폴더마다 마켓플레이스 추가와 설치를 실행한다 → [plugins/relay/README.md](../plugins/relay/README.md)
 - [ ] Codex `~/.codex/config.toml`: relay 사전 조건 키 두 개(`check_for_update_on_startup = false`, `[tui] terminal_title`)는 [plugins/relay/README.md](../plugins/relay/README.md) 에 적힌 값을 따른다.
 - [ ] statusline: 셋업이 저장소 도구로 맞춘다(에이전트 폴더의 예외). Codex 는 처음 한 번 TUI 를 재시작해 상태 줄이 나오는지 본다 → [codex-statusline/README.md](../codex-statusline/README.md)
-- [ ] 외부 스킬의 Claude 플러그인(im-not-ai·fluent-korean·pstack) → [external-skills.md](external-skills.md)
+- [ ] 외부 스킬의 Claude 플러그인: 셋업이 설치한다. 셋업이 끝 요약의 `할 일` 로 남긴 대화 안 단계(`/output-style fluent-korean:fluent-korean`·`/pstack:setup-pstack`)를 그 Claude 폴더의 Claude Code 에서 실행한다 → [external-skills.md](external-skills.md)
 - [ ] im-not-ai 의 Codex 판: npx 가 넣는 판은 Claude 용이라 셋업이 Codex 에는 넣지 않는다. im-not-ai 저장소를 clone 한 폴더의 Git Bash 에서 `./install.sh --codex-only --copy` 를 실행한다(`~/.codex/skills/humanize-korean` 에 Codex 전용 판이 들어간다. `--copy` 는 심볼릭 링크 대신 복사해서 clone 폴더를 지워도 남긴다) → [im-not-ai INSTALL.md](https://github.com/epoko77-ai/im-not-ai/blob/main/INSTALL.md)
 - [ ] 그 밖의 내용(선언에 없는 플러그인·`settings.json` 의 나머지 키·agy 폴더)은 그 PC 에서 손으로 맞춘다.
 
