@@ -78,7 +78,7 @@ Describe '선언 md 6개' {
         }
     }
 
-    It '<File> 에 http URL 이 없다 (선언에는 "어떻게"를 적지 않는다)' -ForEach @(
+    It '<File> 에 http URL 이 없다 (버전마다 바뀌는 다운로드 URL 은 선언에 적지 않는다)' -ForEach @(
         @{ File = 'apps.md' }
         @{ File = 'external-skills.md' }
         @{ File = 'config-files.md' }
