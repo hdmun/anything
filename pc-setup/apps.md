@@ -1,6 +1,6 @@
 # 앱 (apps.md)
 
-**셋업**이 설치하는 앱·**런타임**·전역 도구의 **선언**이다. 진행 방법은 [SETUP.md](SETUP.md) 를 따른다. 이 파일에는 무엇을·왜·확인 기준만 적는다. 설치 방법은 셋업할 때 공식 문서에서 찾는다.
+**셋업**이 설치하는 앱·**런타임**·전역 도구의 **선언**이다. 진행 방법은 [SETUP.md](SETUP.md) 를 따른다. 이 파일에는 무엇을·왜·확인 기준을 적는다. 공식 배포 앱은 그 앱의 절에 설치 파일 종류와 조용한 설치 옵션도 적는다. 다운로드 URL 은 버전마다 바뀌므로 적지 않고, 셋업할 때 공식 문서에서 찾는다.
 
 개발툴은 [dev-tools.md](dev-tools.md) 에 둔다. 여기에 있는 기반 도구(왜 칸에 "기반 도구"라고 적은 앱)는 [CONTEXT.md](CONTEXT.md) 의 **개발툴** 정의를 따른다.
 
@@ -10,6 +10,7 @@
   - winget·winget msstore: 그 원천의 설치 목록에 원천 힌트의 ID 가 정확히 일치하는 항목으로 있다.
   - nvm: `nvm` 명령이 있고, 버전 줄에 맞는 Node 가 설치돼 있으며 지금 쓰는 Node 다.
   - 공식 배포: 표 아래 그 앱의 절에 적은 기준을 쓴다.
+- **공식 배포 앱의 설치**: 앱 절의 `설치 파일`·`조용한 설치` 줄대로 설치한다. 셋업이 실행 중에 찾는 것은 그 설치 파일의 다운로드 URL(최신 버전)뿐이다. 다른 종류의 설치 파일(같은 앱의 MSI·EXE 등)로 바꾸지 않는다.
 - **버전 다름**: 버전은 버전 줄 칸이나 앱 절에 기대 버전이 있는 앱만 본다. 설치된 버전이 그와 다르면 셋업이 스스로 올리거나 내리지 않는다. 계획에 `버전 다름: <설치됨> / <선언>` 으로 보이고, 사람이 `그대로 둠` 과 `맞춤` 가운데 고른다. `그대로 둠` 을 고르면 결과는 `그대로`다.
 - **범위**: winget 앱은 범위 칸의 범위(`user`/`machine`)로 설치한다. msstore 와 그 밖의 원천에는 범위 칸이 없다.
 - **승격**: 승격 칸이 `필요`인 앱과, 범위가 `machine` 인 winget 앱은 승격 항목이다(**승격 단계**에서 맞춘다).
@@ -47,10 +48,15 @@
 - 확인: Windows 의 설치된 프로그램 목록에 이름이 정확히 `Google Chrome` 인 항목이 있다. `Google Chrome Beta` 같은 다른 채널은 통과하지 않는다.
 - winget 목록으로 확인하지 않는다. winget 이 이미 설치된 안정 채널 Chrome 을 다른 ID(Beta)로 잘못 잡는 경우가 있다.
 - 모든 사용자용으로 설치한다(승격 단계에서).
+- 설치 파일: Chrome Enterprise 다운로드 페이지의 안정 채널·64비트(x86)·MSI 파일.
+- 조용한 설치: 승격 단계에서 `msiexec /i <MSI> /qn /norestart`. Google 배포 문서가 MSI 를 `msiexec /q` 로 조용히 실행하라고 적는다(`/qn` 은 같은 뜻).
 
 ## nvm
 
 - 확인: `nvm` 명령이 있다. 기대 버전은 2.x 다. 1.x 가 설치돼 있으면 기본 규칙의 **버전 다름**으로 다룬다.
+- 설치 파일: 공식 GitHub 저장소(`nvm-windows/nvm`) 최신 안정 릴리스의 Community Build 설치 프로그램 `nvm-<버전>-x64-setup.exe`(Inno Setup). 사용자 범위(`%LOCALAPPDATA%\Author Software\nvm`)에 설치된다. MSI 판(Certified Build)은 쓰지 않는다.
+- 조용한 설치: 일반 권한으로 `nvm-<버전>-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. 공식 문서가 관리자로 실행하지 말라고 한다. `/DIR` 은 주지 않는다(기본값이 아니면 설치가 멈춘다).
+- 설치 프로그램이 이벤트 원본 등록을 위해 UAC 를 한 번 물을 수 있다(공식 문서). 계획에 이를 적는다.
 
 ## pnpm
 
@@ -60,11 +66,16 @@
 ## RaiDrive
 
 - 확인: Windows 의 설치된 프로그램 목록에 이름이 `RaiDrive` 로 시작하는 항목이 있다.
+- 설치 파일: raidrive.com 다운로드 페이지의 RaiDrive Mount GUI EXE 설치 프로그램 `RaiDrive.Mount_<버전>_x64.exe`. MSI 판은 쓰지 않는다. MSI 는 선행 구성 요소(.NET 10 Desktop Runtime·WebView2·WinFSP)를 넣지 않아 .NET 이 없는 PC 에서 1603 으로 실패했다(2026-12 셋업). 공식 설치 문서는 없는 선행 구성 요소를 설치 프로그램이 넣는다고 적는다.
+- 조용한 설치: 공식 문서에 조용한 설치 스위치가 없다. 승격 단계 스크립트가 EXE 를 스위치 없이 실행하고 끝나기를 기다린다(`Start-Process -Wait`). 설치 창이 뜨므로 사람이 끝까지 진행한다. 계획의 승격 단계에 "RaiDrive 설치 창이 뜬다"고 적는다. 이것은 [SETUP.md](SETUP.md) 4단계의 "사람에게 묻는 창을 띄우지 않는다"의 예외다.
+- 재부팅을 요구하면 `할 일: 재부팅 뒤 셋업을 다시 실행` 으로 기록한다.
 
 ## D2Coding
 
 - 확인: 현재 사용자 글꼴 목록에 이름이 `D2Coding` 으로 시작하는 글꼴이 있고, 그 글꼴 파일이 실제로 있다.
 - 현재 사용자 글꼴로 설치한다(관리자 없이). 공식 릴리스의 모든 굵기를 담은 글꼴 묶음 파일을 쓴다.
+- 설치 파일: 공식 GitHub 저장소(`naver/d2-coding-font`) 최신 릴리스의 zip 안 `D2CodingAll/` 폴더의 `.ttc` 파일(표준·리거처 네 굵기를 모두 담는다).
+- 조용한 설치: 설치 프로그램이 없다. ttc 를 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` 에 복사하고, HKCU `Software\Microsoft\Windows NT\CurrentVersion\Fonts` 에 그 파일 경로를 값으로 등록한다. 값 이름은 ttc 의 글꼴 이름을 ` & ` 로 이은 뒤 ` (TrueType)` 을 붙인다(VER1.4.0 은 `D2Coding & D2Coding ligature (TrueType)`).
 
 ## NVIDIA 드라이버
 
