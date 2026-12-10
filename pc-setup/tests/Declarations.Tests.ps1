@@ -78,7 +78,7 @@ Describe '선언 md 6개' {
         }
     }
 
-    It '<File> 에 http URL 이 없다 (선언에는 "어떻게"를 적지 않는다)' -ForEach @(
+    It '<File> 에 http URL 이 없다 (버전마다 바뀌는 다운로드 URL 은 선언에 적지 않는다)' -ForEach @(
         @{ File = 'apps.md' }
         @{ File = 'external-skills.md' }
         @{ File = 'config-files.md' }
@@ -107,6 +107,19 @@ Describe '선언 md 6개' {
                 }
             }
         }
+    }
+
+    It 'apps.md 의 <App> 절에 설치 파일과 조용한 설치 줄이 있다 (공식 배포 앱의 설치 방법은 선언에 고정한다)' -ForEach @(
+        @{ App = 'Chrome' }
+        @{ App = 'nvm' }
+        @{ App = 'RaiDrive' }
+        @{ App = 'D2Coding' }
+    ) {
+        $content = Get-Content -LiteralPath (Join-Path $script:pcSetupDir 'apps.md') -Raw -Encoding UTF8
+        $m = [regex]::Match($content, '(?ms)^## ' + [regex]::Escape($App) + '\s*$(.*?)(?=^## |\z)')
+        $m.Success | Should -BeTrue -Because "apps.md 에 '## $App' 절이 있어야 한다"
+        $m.Groups[1].Value | Should -Match '(?m)^- 설치 파일: \S'
+        $m.Groups[1].Value | Should -Match '(?m)^- 조용한 설치: \S'
     }
 
     It 'repo-tools.md 의 저장소 위치마다 install.ps1 이 있다' {
