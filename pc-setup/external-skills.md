@@ -1,6 +1,6 @@
 # 외부 스킬 (external-skills.md)
 
-**셋업**이 설치하거나 확인하는 **외부 스킬**의 **선언**이다. 진행 방법은 [SETUP.md](SETUP.md) 를 따른다. 방법이 `npx` 인 줄은 `skills` CLI 로, `Claude 플러그인` 인 줄은 `claude plugin` CLI 로 셋업이 설치한다.
+**셋업**이 설치하는 **외부 스킬**의 **선언**이다. 진행 방법은 [SETUP.md](SETUP.md) 를 따른다. 방법이 `npx` 인 줄은 `skills` CLI 로, `Claude 플러그인` 인 줄은 `claude plugin` CLI 로 셋업이 설치한다.
 
 ## 기본 규칙
 
@@ -23,7 +23,7 @@
   - `-y`·`--accept-command` 는 붙이지 않는다. 마켓플레이스가 선언한 명령을 받아들이라고 하면 실행하지 않고 `실패: 마켓플레이스 명령 확인 필요` 로 기록한다.
   - 모든 Claude 폴더가 다시 확인을 통과하면 `바꿈` 이다. 한 폴더라도 통과하지 못하면 `실패: <Claude 폴더>: <이유>` 이고, 나머지 폴더는 그대로 시도한다.
 - **대화 안에서만 되는 단계**: 그 줄 절의 `대화 안 단계` 는 Claude Code 대화 안의 슬래시 명령이라 셋업이 실행하지 않는다. 이번 실행에서 플러그인을 설치한 폴더마다 `할 일: <Claude 폴더>: <대화 안 단계>` 를 남긴다. 서브 계정 폴더는 그 폴더를 `CLAUDE_CONFIG_DIR` 로 정하고 띄운 Claude Code 에서 실행한다고 덧붙인다. 이 할 일은 그 줄의 결과 말과 별개이고, 개수는 그 줄의 결과 말로만 센다.
-- **Claude 플러그인 의존**: `claude` 명령이 PATH 에서 실행되지 않으면(Claude Code 가 없으면) 방법이 `Claude 플러그인` 인 줄은 시도하지 않고 `실패: claude 명령 없음` 으로 기록한다. 마켓플레이스 추가는 git 으로 저장소를 받으므로 [apps.md](apps.md) 의 Git 이 `실패` 면 `실패: Git 실패` 로 기록한다.
+- **Claude 플러그인 의존**: `claude` 명령은 **개발툴** Claude Code([dev-tools.md](dev-tools.md))다. PATH 에서 실행되지 않으면(설치 안 됨) 방법이 `Claude 플러그인` 인 줄은 맞추지 않고 `할 일: Claude Code 설치 뒤 셋업을 다시 실행` 으로 기록한다. 마켓플레이스 추가는 git 으로 저장소를 받으므로 [apps.md](apps.md) 의 Git 이 `실패` 면 `실패: Git 실패` 로 기록한다.
 - **중복 플러그인**: 에이전트 칸에 Claude Code 가 있는 `npx` 줄만 본다. Claude 폴더의 `installed_plugins.json` 에 있는 플러그인 가운데, 설치 폴더(`installPath`)의 `.claude-plugin/plugin.json` 의 `repository` 가 그 줄의 저장소를 가리키는 것이 있으면 중복이다.
   - 셋업은 그 플러그인을 지우지 않고, npx 설치도 그대로 한다. 플러그인 스킬은 `<플러그인>:<스킬>` 이름으로 로드되고 npx 는 `skills/` 에 넣으므로 서로 덮어쓰지 않는다.
   - 그 줄의 결과 말과 별개로 끝 요약의 `할 일:` 에 `<Claude 폴더> 의 <플러그인> 플러그인 제거 (스킬이 두 번 로드됨)` 를 남긴다. 개수는 그 줄의 결과 말로만 센다.
