@@ -109,6 +109,19 @@ Describe '선언 md 6개' {
         }
     }
 
+    It 'apps.md 의 <App> 절에 설치 파일과 조용한 설치 줄이 있다 (공식 배포 앱의 설치 방법은 선언에 고정한다)' -ForEach @(
+        @{ App = 'Chrome' }
+        @{ App = 'nvm' }
+        @{ App = 'RaiDrive' }
+        @{ App = 'D2Coding' }
+    ) {
+        $content = Get-Content -LiteralPath (Join-Path $script:pcSetupDir 'apps.md') -Raw -Encoding UTF8
+        $m = [regex]::Match($content, '(?ms)^## ' + [regex]::Escape($App) + '\s*$(.*?)(?=^## |\z)')
+        $m.Success | Should -BeTrue -Because "apps.md 에 '## $App' 절이 있어야 한다"
+        $m.Groups[1].Value | Should -Match '(?m)^- 설치 파일: \S'
+        $m.Groups[1].Value | Should -Match '(?m)^- 조용한 설치: \S'
+    }
+
     It 'repo-tools.md 의 저장소 위치마다 install.ps1 이 있다' {
         $tables = Get-MarkdownTables -Path (Join-Path $script:pcSetupDir 'repo-tools.md')
         $locationIndex = [Array]::IndexOf($tables[0].Header, '저장소 위치')
