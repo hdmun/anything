@@ -1,11 +1,13 @@
 ﻿# 선언 표를 읽어 분류별 확인 결과를 JSON 으로 내는 읽기 전용 스크립트.
-# 사용: pwsh -NoProfile -File tools/check-all.ps1 [-Category <분류 id>[,<분류 id>...]]
+# 사용: pwsh -NoProfile -File tools/check-all.ps1 [-Category <분류 id>[,<분류 id>...]] [-ChoicesPath <선택 파일>]
 #   분류 id: fixed, windows-settings, apps, external-skills, config-files, repo-tools, dev-tools (빼면 전부)
+#   -ChoicesPath: PC 로컬 선택 파일 경로. 빼면 ~/.config/pc-setup/choices.json. 항목마다 그 선택을 choice 로 붙인다.
 # PC 상태를 바꾸지 않는다. 설정 파일·저장소 도구는 -Check 로만 부른다. 승격 저장소 도구는 실행하지 않는다.
 # 표준 출력에 JSON 하나를 쓴다. 형식은 SETUP.md 「check-all.ps1 출력」에 있다.
 # 모르는 분류를 받거나 선언 파일을 읽지 못하면 표준 오류에 까닭을 쓰고 종료 코드 1, 그 밖에는 0 이다.
 param(
-    [string[]]$Category
+    [string[]]$Category,
+    [string]$ChoicesPath
 )
 
 $script:CategoryOrder = @(
@@ -871,18 +873,101 @@ function Get-DevToolItems {
     return , @($items)
 }
 
+# ---------------------------------------------------------------- PC 로컬 선택 파일
+
+# 선택 종류 → 그 선택을 둘 수 있는 분류. skip 은 고정 항목만 빼고 모두.
+$script:ChoiceKinds = [ordered]@{
+    skip    = @('windows-settings', 'apps', 'external-skills', 'config-files', 'repo-tools', 'dev-tools')
+    keep    = @('apps')
+    install = @('dev-tools')
+}
+
+function Get-DefaultChoicesPath {
+    return (Join-Path $HOME '.config\pc-setup\choices.json')
+}
+
+function Read-Choices {
+    # 선택 파일을 읽는다 → @{ Path; Error; skip; keep; install } (목록은 [string[]])
+    # 파일이 없으면 빈 선택이다. 읽지 못하거나 형식이 틀리면 Error 에 까닭을 담고 빈 선택으로 둔다.
+    param([Parameter(Mandatory)][string]$Path)
+    $result = @{ Path = $Path; Error = '' }
+    foreach ($k in $script:ChoiceKinds.Keys) { $result[$k] = [string[]]@() }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $result }
+    try {
+        $raw = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+        $data = if ([string]::IsNullOrWhiteSpace($raw)) { $null } else { $raw | ConvertFrom-Json -ErrorAction Stop }
+    } catch {
+        $result.Error = "JSON 을 읽지 못함: $($_.Exception.Message)"
+        return $result
+    }
+    if ($data -isnot [System.Management.Automation.PSCustomObject]) {
+        $result.Error = 'JSON 객체가 아님'
+        return $result
+    }
+    $lists = @{}
+    foreach ($k in $script:ChoiceKinds.Keys) {
+        $prop = $data.PSObject.Properties[$k]
+        if (-not $prop -or $null -eq $prop.Value) { $lists[$k] = [string[]]@(); continue }
+        $values = @($prop.Value)
+        if ($prop.Value -isnot [array] -or (Test-Has $values { $_ -isnot [string] })) {
+            $result.Error = "$k 가 글 목록이 아님"
+            return $result
+        }
+        $lists[$k] = [string[]]$values
+    }
+    foreach ($k in $lists.Keys) { $result[$k] = $lists[$k] }
+    return $result
+}
+
+function Get-DeclaredItemIds {
+    # 선언의 모든 항목 id(분류 순서). 각 분류의 항목 이름은 그 선언 표의 첫 칸이다.
+    param([hashtable]$Declarations)
+    $ids = foreach ($c in $script:CategoryOrder) {
+        if ($c.Id -eq 'fixed') { 'fixed/ANYTHING_REPO'; continue }
+        foreach ($row in @($Declarations[$c.Id])) {
+            "$($c.Id)/$($row[@($row.Keys)[0]])"
+        }
+    }
+    return , [string[]]@($ids)
+}
+
+function Resolve-Choices {
+    # 선택 파일의 id 를 선언과 맞춘다 → @{ Map = @{ <id> = <선택> }; Ignored = [string[]] }
+    # 쓰지 않은 줄(선언에 없는 id, 그 선택을 둘 수 없는 분류의 id, 앞 목록에 이미 나온 id)은
+    # '<선택>: <id>' 꼴로 Ignored 에 skip → keep → install, 파일 순서대로 담는다.
+    param([hashtable]$Choices, [hashtable]$Declarations)
+    $declared = [System.Collections.Generic.HashSet[string]]::new([string[]](Get-DeclaredItemIds -Declarations $Declarations))
+    $map = @{}
+    $ignored = [System.Collections.Generic.List[string]]::new()
+    foreach ($kind in $script:ChoiceKinds.Keys) {
+        foreach ($id in @($Choices[$kind] | Where-Object { $_ })) {
+            $category = ($id -split '/', 2)[0]
+            if ($declared.Contains($id) -and ($script:ChoiceKinds[$kind] -contains $category) -and -not $map.ContainsKey($id)) {
+                $map[$id] = $kind
+            } else {
+                $ignored.Add("$($kind): $id")
+            }
+        }
+    }
+    return @{ Map = $map; Ignored = [string[]]$ignored.ToArray() }
+}
+
 # ---------------------------------------------------------------- 묶기
 
 function Get-CheckReport {
-    # 분류마다 판정한 결과를 하나로 묶는다 → [ordered]@{ repo; categories = @( [ordered]@{ id; name; items } ) }
+    # 분류마다 판정한 결과를 하나로 묶는다 → [ordered]@{ repo; choices = [ordered]@{ path; error; ignored }; categories = @( [ordered]@{ id; name; items } ) }
+    # Choices 는 Read-Choices 의 결과다. 빼면 선택이 없는 것으로 본다. 항목의 status 는 선택과 상관없이 확인 결과 그대로다.
     param(
         [string[]]$Categories,
         [hashtable]$Declarations,
         [hashtable]$Facts,
         [string]$PcSetupDir,
         [scriptblock]$LinkConfigInvoker,
-        [scriptblock]$InstallCheckInvoker
+        [scriptblock]$InstallCheckInvoker,
+        [hashtable]$Choices
     )
+    if (-not $Choices) { $Choices = @{ Path = ''; Error = '' } }
+    $resolved = Resolve-Choices -Choices $Choices -Declarations $Declarations
     $out = foreach ($c in $script:CategoryOrder) {
         if ($Categories -notcontains $c.Id) { continue }
         $rows = $Declarations[$c.Id]
@@ -895,9 +980,13 @@ function Get-CheckReport {
             'repo-tools' { Get-RepoToolItems -Rows $rows -Facts $Facts -Invoker $InstallCheckInvoker }
             'dev-tools' { Get-DevToolItems -Rows $rows -Facts $Facts }
         }
+        foreach ($item in @($items)) {
+            $item['choice'] = if ($resolved.Map.ContainsKey($item.id)) { $resolved.Map[$item.id] } else { '' }
+        }
         [ordered]@{ id = $c.Id; name = $c.Name; items = @($items) }
     }
-    return [ordered]@{ repo = $Facts.RepoRoot; categories = @($out) }
+    $choiceInfo = [ordered]@{ path = [string]$Choices.Path; error = [string]$Choices.Error; ignored = [string[]]$resolved.Ignored }
+    return [ordered]@{ repo = $Facts.RepoRoot; choices = $choiceInfo; categories = @($out) }
 }
 
 function Read-Declarations {
@@ -917,7 +1006,7 @@ function Read-Declarations {
 
 function Invoke-Main {
     # → @{ Json; ExitCode; Error }
-    param([string[]]$Category, [string]$PcSetupDir)
+    param([string[]]$Category, [string]$PcSetupDir, [string]$ChoicesPath)
 
     $known = @($script:CategoryOrder | ForEach-Object { $_.Id })
     # pwsh -File 은 배열을 넘기지 못하므로 쉼표로 나눈 글도 받는다.
@@ -935,6 +1024,9 @@ function Invoke-Main {
     # 규칙 9: 이 셸 안의 PATH 만 레지스트리 값으로 다시 만든다(레지스트리는 쓰지 않는다).
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
+    if (-not $ChoicesPath) { $ChoicesPath = Get-DefaultChoicesPath }
+    $choices = Read-Choices -Path $ChoicesPath
+
     $facts = Get-SetupFacts -Categories $chosen -PcSetupDir $PcSetupDir -Declarations $decl.Rows
     $linkConfig = Join-Path $PcSetupDir 'tools\link-config.ps1'
     $linkInvoker = {
@@ -946,7 +1038,7 @@ function Invoke-Main {
         if (-not (Test-Path -LiteralPath $path)) { return '' }
         Get-FirstLine (Invoke-External -FilePath 'pwsh' -Arguments @('-NoProfile', '-File', $path, '-Check') -TimeoutSec 120).Output
     }
-    $report = Get-CheckReport -Categories $chosen -Declarations $decl.Rows -Facts $facts -PcSetupDir $PcSetupDir -LinkConfigInvoker $linkInvoker -InstallCheckInvoker $installInvoker
+    $report = Get-CheckReport -Categories $chosen -Declarations $decl.Rows -Facts $facts -PcSetupDir $PcSetupDir -LinkConfigInvoker $linkInvoker -InstallCheckInvoker $installInvoker -Choices $choices
     return @{ Json = ($report | ConvertTo-Json -Depth 8); ExitCode = 0; Error = $null }
 }
 
@@ -955,7 +1047,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     $code = 1
     try {
         [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-        $outcome = Invoke-Main -Category $Category -PcSetupDir (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+        $outcome = Invoke-Main -Category $Category -PcSetupDir (Resolve-Path (Join-Path $PSScriptRoot '..')).Path -ChoicesPath $ChoicesPath
         if ($outcome.Error) {
             [Console]::Error.WriteLine($outcome.Error)
         } else {

@@ -53,14 +53,14 @@
 
     function Get-ReportFor {
         # 가짜 사실과 가짜 실행기로 보고서를 만든다. -Check 를 부른 인자는 $script:invoked 에 쌓인다.
-        param([hashtable]$Facts, [string[]]$Categories, [string]$LinkLine = '그대로', [string]$InstallLine = '그대로')
+        param([hashtable]$Facts, [string[]]$Categories, [string]$LinkLine = '그대로', [string]$InstallLine = '그대로', [hashtable]$Choices)
         $script:invoked = [System.Collections.Generic.List[string]]::new()
         $log = $script:invoked
         $decl = (Read-Declarations -PcSetupDir $script:pcSetupDir).Rows
         $link = { param($a) $log.Add("link:$($a.Target)"); $LinkLine }.GetNewClosure()
         $install = { param($p) $log.Add("install:$p"); $InstallLine }.GetNewClosure()
         if (-not $Categories) { $Categories = @($script:CategoryOrder | ForEach-Object { $_.Id }) }
-        return Get-CheckReport -Categories $Categories -Declarations $decl -Facts $Facts -PcSetupDir $script:pcSetupDir -LinkConfigInvoker $link -InstallCheckInvoker $install
+        return Get-CheckReport -Categories $Categories -Declarations $decl -Facts $Facts -PcSetupDir $script:pcSetupDir -LinkConfigInvoker $link -InstallCheckInvoker $install -Choices $Choices
     }
 
     function Get-Item1 {
@@ -430,5 +430,98 @@ Describe 'check-all.ps1 skills 목록 읽기' {
     It 'npx 가 없거나 시간을 넘기면 정해진 까닭을 낸다' {
         (ConvertFrom-SkillsListOutput -Result @{ NotFound = $true; TimedOut = $false }).Reason | Should -Be 'npx 없음'
         (ConvertFrom-SkillsListOutput -Result @{ NotFound = $false; TimedOut = $true }).Reason | Should -Match '^시간 초과'
+    }
+}
+
+Describe 'check-all.ps1 PC 로컬 선택 파일' {
+    BeforeAll {
+        function Write-ChoicesFile {
+            param([string]$Text)
+            $path = Join-Path $TestDrive 'choices.json'
+            [System.IO.File]::WriteAllText($path, $Text, [System.Text.UTF8Encoding]::new($false))
+            return $path
+        }
+    }
+
+    It '파일이 없으면 오류 없이 빈 선택이다' {
+        $c = Read-Choices -Path (Join-Path $TestDrive 'nope\choices.json')
+        $c.Error | Should -Be ''
+        @($c.skip).Count | Should -Be 0
+        @($c.keep).Count | Should -Be 0
+        @($c.install).Count | Should -Be 0
+    }
+
+    It '목록을 파일 순서대로 읽는다' {
+        $c = Read-Choices -Path (Write-ChoicesFile '{"skip":["apps/Discord","apps/iCloud"],"keep":["apps/nvm"]}')
+        $c.Error | Should -Be ''
+        $c.skip | Should -Be @('apps/Discord', 'apps/iCloud')
+        $c.keep | Should -Be @('apps/nvm')
+        @($c.install).Count | Should -Be 0
+    }
+
+    It '<Text> 는 Error 를 채우고 빈 선택으로 둔다' -ForEach @(
+        @{ Text = '{not json' }
+        @{ Text = '[1]' }
+        @{ Text = '{"skip":"apps/Discord"}' }
+        @{ Text = '{"skip":[1]}' }
+    ) {
+        param($Text)
+        $c = Read-Choices -Path (Write-ChoicesFile $Text)
+        $c.Error | Should -Not -BeNullOrEmpty
+        @($c.skip).Count | Should -Be 0
+    }
+
+    It '선언 id 는 고정 항목과 선언 표 첫 칸으로 만들고, 보고서의 id 와 같다' {
+        $decl = (Read-Declarations -PcSetupDir $script:pcSetupDir).Rows
+        $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir)
+        $reportIds = @($report.categories | ForEach-Object { $_.items } | ForEach-Object { $_.id })
+        $ids = Get-DeclaredItemIds -Declarations $decl
+        $ids | Should -Be $reportIds
+    }
+
+    It '선택을 항목의 choice 로 붙이고, status 는 바꾸지 않는다' {
+        $facts = New-FakeFacts -PcSetupDir $script:pcSetupDir
+        $facts.NvmVersion = '1.2.2'
+        $plain = Get-ReportFor -Facts $facts
+        $choices = @{ Path = 'C:\x\choices.json'; Error = ''; skip = @('windows-settings/개발자 모드', 'dev-tools/Fork'); keep = @('apps/nvm'); install = @('dev-tools/VS Code') }
+        $report = Get-ReportFor -Facts $facts -Choices $choices
+        (Get-Item1 $report 'windows-settings/개발자 모드').choice | Should -Be 'skip'
+        (Get-Item1 $report 'dev-tools/Fork').choice | Should -Be 'skip'
+        (Get-Item1 $report 'apps/nvm').choice | Should -Be 'keep'
+        (Get-Item1 $report 'dev-tools/VS Code').choice | Should -Be 'install'
+        (Get-Item1 $report 'apps/Git').choice | Should -Be ''
+        (Get-Item1 $report 'apps/nvm').status | Should -Be (Get-Item1 $plain 'apps/nvm').status
+        $report.choices.path | Should -Be 'C:\x\choices.json'
+        @($report.choices.ignored).Count | Should -Be 0
+    }
+
+    It '선언에 없는 id, 그 선택을 둘 수 없는 분류의 id, 두 번째로 나온 id 는 쓰지 않고 ignored 에 알린다' {
+        $choices = @{ Path = ''; Error = ''; skip = @('apps/없는 앱', 'fixed/ANYTHING_REPO', 'apps/Discord'); keep = @('dev-tools/Fork', 'apps/Discord'); install = @('apps/nvm') }
+        $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir) -Choices $choices
+        $report.choices.ignored | Should -Be @('skip: apps/없는 앱', 'skip: fixed/ANYTHING_REPO', 'keep: dev-tools/Fork', 'keep: apps/Discord', 'install: apps/nvm')
+        (Get-Item1 $report 'apps/Discord').choice | Should -Be 'skip'
+        (Get-Item1 $report 'dev-tools/Fork').choice | Should -Be ''
+        (Get-Item1 $report 'fixed/ANYTHING_REPO').choice | Should -Be ''
+    }
+
+    It '-Category 로 고른 분류 밖의 선택도 ignored 에 넣지 않는다' {
+        $choices = @{ Path = ''; Error = ''; skip = @('dev-tools/Fork') }
+        $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir) -Categories 'apps' -Choices $choices
+        @($report.choices.ignored).Count | Should -Be 0
+    }
+
+    It '선택 파일을 읽지 못했으면 error 를 알리고 선택을 쓰지 않는다' {
+        $choices = Read-Choices -Path (Write-ChoicesFile '{not json')
+        $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir) -Choices $choices
+        $report.choices.error | Should -Not -BeNullOrEmpty
+        @($report.categories | ForEach-Object { $_.items } | Where-Object { $_.choice }).Count | Should -Be 0
+    }
+
+    It '같은 사실과 같은 선택이면 JSON 이 한 글자도 다르지 않다' {
+        $facts = New-FakeFacts -PcSetupDir $script:pcSetupDir
+        $choices = @{ Path = 'C:\x\choices.json'; Error = ''; skip = @('apps/Discord', 'apps/없는 앱') }
+        $a = Get-ReportFor -Facts $facts -Choices $choices | ConvertTo-Json -Depth 8
+        $b = Get-ReportFor -Facts $facts -Choices $choices | ConvertTo-Json -Depth 8
+        $a | Should -Be $b
     }
 }
