@@ -245,14 +245,15 @@ pwsh -NoProfile -File tools/check-all.ps1
 | `items[].id` | `<분류 id>/<선언 표 첫 칸>`(예: `apps/Git`, `dev-tools/Fork`). 선언 줄 이름을 바꾸지 않는 한 실행마다 같다. 항목을 가리킬 때는 이 값을 쓴다 |
 | `items[].status` | `그대로` · `다름` · `할 일` · `확인 못 함` · `실패` · `승격 안에서 확인` · `수동 확인`. 뜻은 「2. 확인」에 있다 |
 | `items[].detail` | 무엇이 다른지, 할 일, 확인하지 못한 이유. `그대로` 면 빈 글 |
-| `items[].elevate` | 승격 항목이면 `true`(선언의 승격 칸이 `필요` 이거나, 범위가 `machine` 인 winget 앱) |
+| `items[].elevate` | 승격 항목이면 `true`(선언의 승격 칸이 `필요` 이거나, 범위가 `machine` 인 winget 앱·개발툴) |
 | `items[].todo` | 결과 말과 별개로 끝 요약의 `할 일:` 에 옮길 줄 |
 | `source` · `hint` · `scope` | 앱·개발툴만. 선언 표의 원천·원천 힌트·범위 칸 |
 | `group` | 개발툴만. 그 줄이 든 표의 절 제목(예: `Git·버전 관리`) |
+| `install` | 개발툴만. 없는 개발툴을 사람이 고르면 셋업이 실행할 설치 명령. 셋업이 설치하지 않는 개발툴(공식 배포, scoop 이 없을 때의 scoop 원천)과 설치된 개발툴은 빈 글이다 |
 | `method` | 외부 스킬만. 방법 칸(`npx`·`Claude 플러그인`) |
 | `mode` · `target` | 설정 파일만. `link-config.ps1` 에 넘긴 `-Mode` 와 `-Target` |
 
-- 개발툴의 `할 일` `detail` 은 [dev-tools.md](dev-tools.md) 「설치 안내」의 틀로 만든 명령이다.
+- 개발툴의 `할 일` `detail` 은 [dev-tools.md](dev-tools.md) 「설치 안내」의 틀로 만든 사람용 안내다. 셋업이 실행하는 것은 `install` 이다.
 - 종료 코드: 모르는 분류를 받았거나 선언 파일을 읽지 못하면 표준 오류에 까닭을 쓰고 1 이다. 그 밖에는 0 이다(항목이 `다름`·`실패` 여도 0).
 
 ## 셋업 밖의 일

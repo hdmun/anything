@@ -769,14 +769,29 @@ function Get-DevToolGuide {
     return $cmd
 }
 
+function Get-DevToolInstall {
+    # 사람이 고르면 셋업이 실행할 설치 명령. 공식 배포처럼 셋업이 실행하지 않는 원천은 빈 글이다.
+    param([string]$Source, [string]$Hint, [string]$Scope)
+    $agree = '--accept-package-agreements --accept-source-agreements --disable-interactivity'
+    switch ($Source) {
+        'winget' { if ($Scope) { return "winget install --id $Hint -e --scope $Scope $agree" }; return "winget install --id $Hint -e $agree" }
+        'winget msstore' { return "winget install --id $Hint -e --source msstore $agree" }
+        'scoop' { return "scoop install $Hint" }
+        'pnpm' { return "pnpm add -g $Hint" }
+        'go' { return "go install $Hint@latest" }
+    }
+    return ''
+}
+
 function Get-DevToolResult {
-    # 개발툴 한 줄 → @(<상태>, <설명>). 상태는 그대로 | 할 일 | 확인 못 함 | 수동 확인
+    # 개발툴 한 줄 → @(<상태>, <설명>, <설치 명령>). 상태는 그대로 | 할 일 | 확인 못 함 | 수동 확인
+    # 설치 명령은 없는 개발툴을 사람이 고르면 셋업이 실행할 명령이다. 셋업이 설치할 수 없으면 빈 글이다.
     param([System.Collections.IDictionary]$Row, [hashtable]$Facts)
     $name = $Row['개발툴']
     $source = $Row['원천']
     $hint = $Row['원천 힌트']
     $guide = Get-DevToolGuide -Source $source -Hint $hint -Scope $Row['범위'] -Note $Row['설치 안내']
-    $todo = @('할 일', $guide)
+    $todo = @('할 일', $guide, (Get-DevToolInstall -Source $source -Hint $hint -Scope $Row['범위']))
     switch ($source) {
         { $_ -in @('winget', 'winget msstore') } {
             $r = Test-WingetInstalled -Source $source -Hint $hint -Facts $Facts
@@ -790,6 +805,7 @@ function Get-DevToolResult {
         }
         'scoop' {
             if ($Facts.Commands.scoop -and ($Facts.ScoopApps -contains ($hint -split '/')[-1])) { return @('그대로', '') }
+            if (-not $Facts.Commands.scoop) { return @('할 일', "scoop 을 먼저 설치한 뒤 $guide", '') }
             return $todo
         }
         'pnpm' {
@@ -846,8 +862,10 @@ function Get-DevToolItems {
     param([object[]]$Rows, [hashtable]$Facts)
     $items = foreach ($row in $Rows) {
         $r = Get-DevToolResult -Row $row -Facts $Facts
-        New-CheckItem -CategoryId 'dev-tools' -Name $row['개발툴'] -Status $r[0] -Detail $r[1] -Extra ([ordered]@{
-                group = $row['_Section']; source = $row['원천']; hint = $row['원천 힌트']; scope = $row['범위']
+        $install = if ($r.Count -gt 2) { [string]$r[2] } else { '' }
+        $elevate = ($row['원천'] -in @('winget', 'winget msstore')) -and $row['범위'] -eq 'machine'
+        New-CheckItem -CategoryId 'dev-tools' -Name $row['개발툴'] -Status $r[0] -Detail $r[1] -Elevate $elevate -Extra ([ordered]@{
+                group = $row['_Section']; source = $row['원천']; hint = $row['원천 힌트']; scope = $row['범위']; install = $install
             })
     }
     return , @($items)
