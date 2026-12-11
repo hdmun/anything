@@ -90,7 +90,7 @@ Describe '선언 md 6개' {
         $content | Should -Not -Match '(?i)https?://'
     }
 
-    It 'apps.md 와 dev-tools.md 에 같은 항목이나 같은 원천 힌트가 없다 (셋업이 설치하는 것과 확인만 하는 것이 겹치지 않는다)' {
+    It 'apps.md 와 dev-tools.md 에 같은 항목이나 같은 원천 힌트가 없다 (셋업이 늘 맞추는 앱과 사람이 고를 때만 설치하는 개발툴이 겹치지 않는다)' {
         $names = @{}
         $hints = @{}
         foreach ($file in @('apps.md', 'dev-tools.md')) {
@@ -114,6 +114,7 @@ Describe '선언 md 6개' {
         @{ App = 'nvm' }
         @{ App = 'RaiDrive' }
         @{ App = 'D2Coding' }
+        @{ App = 'Pester' }
     ) {
         $content = Get-Content -LiteralPath (Join-Path $script:pcSetupDir 'apps.md') -Raw -Encoding UTF8
         $m = [regex]::Match($content, '(?ms)^## ' + [regex]::Escape($App) + '\s*$(.*?)(?=^## |\z)')

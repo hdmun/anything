@@ -41,7 +41,6 @@
 | Windows Terminal | winget | `Microsoft.WindowsTerminal` | user | |
 | nano | scoop | `main/nano` | | |
 | Sysinternals Handle | winget | `Microsoft.Sysinternals.Handle` | user | |
-| Pester | 공식 배포 | PowerShell Gallery 의 `Pester` | | `Install-Module Pester -Scope CurrentUser -MinimumVersion 6.0.0 -Force -SkipPublisherCheck` |
 
 ## IDE·편집기
 
@@ -143,11 +142,6 @@
 
 - 확인: `agy` 실행 파일이 있고, 그 실행 파일이 든 폴더가 사용자 PATH 에 있다.
 - 공식 설치 스크립트가 PATH 를 넣지 않는 경우가 있다. PATH 만 없으면 `할 일: pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <agy 폴더>` 다.
-
-## Pester
-
-- 확인: 현재 사용자 범위에 Pester 모듈이 있다. Windows 에 함께 들어 있는 모든 사용자 범위의 Pester 는 세지 않는다.
-- `pc-setup/tests` 는 Pester 6 으로 돈다. 그래서 설치 안내에 6 이상을 적는다.
 
 ## Unity 에디터
 

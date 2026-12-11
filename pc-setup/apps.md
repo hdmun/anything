@@ -22,6 +22,7 @@
 |---|---|---|---|---|---|---|
 | Git | winget | `Git.Git` | machine | | 필요 | 기반 도구: 저장소·git 훅·셋업 밖 도구 설치의 바탕. Git Bash 를 함께 넣는다 |
 | PowerShell 7 | winget | `Microsoft.PowerShell` | user | | | 기반 도구: 저장소 도구와 `tools/` 스크립트가 pwsh 로 돈다 |
+| Pester | 공식 배포 | PowerShell Gallery 의 `Pester` 모듈 | | | | 기반 도구: `pc-setup/tests` 가 Pester 6 으로 돈다 |
 | 7-Zip | winget | `7zip.7zip` | machine | | | |
 | Everything | winget | `voidtools.Everything` | machine | | | |
 | Obsidian | winget | `Obsidian.Obsidian` | user | | | |
@@ -62,6 +63,13 @@
 
 - 확인: `pnpm` 명령이 있고, 사용자 환경 변수 `PNPM_HOME` 이 있으며 그 폴더가 사용자 PATH 에 있다. 어떤 방법으로 설치했는지는 보지 않는다(독립 실행 스크립트로 설치한 pnpm 도 통과한다).
 - 없을 때만 npm 전역 패키지로 설치한다. 그 뒤 `PNPM_HOME` 을 공식 문서의 방법으로 정한다. Node 에 의존한다.
+
+## Pester
+
+- 확인: 현재 사용자 범위(문서 폴더의 `PowerShell\Modules\Pester` 나 `WindowsPowerShell\Modules\Pester`)에 버전 폴더가 있다. Windows 에 함께 들어 있는 모든 사용자 범위의 Pester(`C:\Program Files\WindowsPowerShell\Modules\Pester`, 3.4.0)는 세지 않는다.
+- 기대 버전은 6 이상이다. `pc-setup/tests` 가 Pester 6 으로 돈다. 현재 사용자 범위에 6 미만만 있으면 기본 규칙의 **버전 다름**(`버전 다름: <가장 높은 버전> / 6 이상`)으로 다룬다.
+- 설치 파일: 없다. PowerShell Gallery 의 `Pester` 모듈을 받는다.
+- 조용한 설치: 일반 권한 pwsh 에서 `Install-Module Pester -Scope CurrentUser -MinimumVersion 6.0.0 -Force -SkipPublisherCheck`. `-SkipPublisherCheck` 는 Windows 에 함께 든 Pester 3.4.0 과 서명자가 달라 설치가 멈추는 것을 막는다. PowerShell 7 에 의존한다.
 
 ## RaiDrive
 

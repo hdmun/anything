@@ -403,6 +403,12 @@ function Get-SetupFacts {
                 @{ DeviceId = [string]$_.DeviceID; Provider = [string]$_.DriverProviderName }
             })
         $oldGitCmd = ConvertTo-NormalPath (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd')
+        # 현재 사용자 범위 Pester 의 버전 폴더 이름(예: 6.0.0). Windows 에 함께 든 모든 사용자 범위 Pester 는 보지 않는다.
+        $docs = [Environment]::GetFolderPath('MyDocuments')
+        $f.PesterCurrentUserVersions = [string[]]@(foreach ($m in @('PowerShell\Modules\Pester', 'WindowsPowerShell\Modules\Pester')) {
+                Get-ChildItem -LiteralPath (Join-Path $docs $m) -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -as [version] } | ForEach-Object { $_.Name }
+            })
         $f.OldGit = @{
             Folder   = Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\Git')
             PathItem = @($f.UserPath | Where-Object { $_ -ieq $oldGitCmd }).Count -gt 0
@@ -432,8 +438,6 @@ function Get-SetupFacts {
             $gopath = Get-FirstLine (Invoke-External -FilePath 'go' -Arguments @('env', 'GOPATH') -TimeoutSec 30).Output
             if ($gopath) { $f.GoBin = Join-Path ($gopath -split ';')[0] 'bin' }
         }
-        $docs = [Environment]::GetFolderPath('MyDocuments')
-        $f.PesterCurrentUser = (Test-Path -LiteralPath (Join-Path $docs 'PowerShell\Modules\Pester')) -or (Test-Path -LiteralPath (Join-Path $docs 'WindowsPowerShell\Modules\Pester'))
         $f.WslPackage = @(Get-AppxPackage -Name 'MicrosoftCorporationII.WindowsSubsystemForLinux' -ErrorAction SilentlyContinue).Count -gt 0
         $vmp = Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" -ErrorAction SilentlyContinue
         $f.VirtualMachinePlatform = if ($vmp) { [int]$vmp.InstallState -eq 1 } else { $false }
@@ -585,6 +589,12 @@ function Get-AppResult {
         'D2Coding' {
             if (Test-Has $Facts.Fonts { $_.Name.StartsWith('D2Coding') -and $_.Exists }) { return @('그대로', '', @()) }
             return @('다름', '설치 안 됨', @())
+        }
+        'Pester' {
+            $versions = @($Facts.PesterCurrentUserVersions | ForEach-Object { [version]$_ } | Sort-Object -Descending)
+            if ($versions.Count -eq 0) { return @('다름', '설치 안 됨', @()) }
+            if ($versions[0].Major -lt 6) { return @('다름', "버전 다름: $($versions[0]) / 6 이상", @()) }
+            return @('그대로', '', @())
         }
         'NVIDIA 드라이버' {
             foreach ($dev in @($Facts.Video | Where-Object { $_.Vendor -match 'NVIDIA' -or $_.Name -match 'NVIDIA' })) {
@@ -810,7 +820,6 @@ function Get-DevToolResult {
                     if ($Facts.WslPackage) { return @('할 일', '재부팅') }
                     return $todo
                 }
-                'Pester' { if ($Facts.PesterCurrentUser) { return @('그대로', '') }; return $todo }
                 'Claude Code' {
                     if (-not $Facts.Commands.claude) { return $todo }
                     $dir = ConvertTo-NormalPath (Split-Path -Parent $Facts.Commands.claude)

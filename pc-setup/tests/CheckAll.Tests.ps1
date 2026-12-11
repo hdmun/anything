@@ -37,13 +37,13 @@
             Video                   = @(@{ Name = 'NVIDIA GeForce'; Vendor = 'NVIDIA'; DeviceId = 'PCI\VEN_10DE' })
             DisplayDrivers          = @(@{ DeviceId = 'PCI\VEN_10DE'; Provider = 'NVIDIA' })
             OldGit                  = @{ Folder = $false; PathItem = $false }
+            PesterCurrentUserVersions = @('6.0.0')
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
             ScoopApps               = @('git-filter-repo', 'nano')
             WindowsTerminalPackaged = $true
             PnpmGlobal              = @($decl['dev-tools'] | Where-Object { $_['원천'] -eq 'pnpm' } | ForEach-Object { $_['원천 힌트'] })
             GoBin                   = ''
-            PesterCurrentUser       = $true
             WslPackage              = $true
             VirtualMachinePlatform  = $true
             WslDistros              = @('Ubuntu-24.04')
@@ -207,6 +207,19 @@ Describe 'check-all.ps1 판정' {
         $script:facts.Programs = @('Google Chrome Beta')
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/Chrome'
         $i.status | Should -Be '다름'
+    }
+
+    It '현재 사용자 범위 Pester 가 <Versions> 이면 <Status> 다' -ForEach @(
+        @{ Versions = @(); Status = '다름'; Detail = '설치 안 됨' }
+        @{ Versions = @('5.7.1'); Status = '다름'; Detail = '버전 다름: 5.7.1 / 6 이상' }
+        @{ Versions = @('5.7.1', '6.0.0'); Status = '그대로'; Detail = '' }
+        @{ Versions = @('10.0.1'); Status = '그대로'; Detail = '' }
+    ) {
+        $script:facts.PesterCurrentUserVersions = $Versions
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/Pester'
+        $i.status | Should -Be $Status
+        $i.detail | Should -Be $Detail
+        $i.elevate | Should -BeFalse
     }
 
     It 'NVIDIA 장치의 드라이버 제공자가 NVIDIA 가 아니면 할 일이다' {

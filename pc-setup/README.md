@@ -92,6 +92,6 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 | 대상 | 방법 |
 |---|---|
-| 단위 테스트 | `Invoke-Pester -Path pc-setup/tests -CI` (Pester 는 `dev-tools.md` 항목이라 손으로 설치한다) |
+| 단위 테스트 | `Invoke-Pester -Path pc-setup/tests -CI` (Pester 6 이상은 [apps.md](apps.md) 의 기반 도구라 셋업이 현재 사용자 범위에 설치한다) |
 | 멱등 확인 | 이미 셋업한 PC 에서 셋업을 두 번 돌리고, 두 번째 요약이 `바꿈` 0·`실패` 0 인지 본다 |
 | 확인 결과가 같은지 | 같은 PC 에서 `pwsh -NoProfile -File pc-setup/tools/check-all.ps1` 을 두 번 돌려 출력이 같은지 본다 |
