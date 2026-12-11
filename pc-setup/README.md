@@ -83,7 +83,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 | 폴더 | 담는 것 |
 |---|---|
-| `tools/` | PATH 추가·설정 파일 연결 스크립트 |
+| `tools/` | PATH 추가·설정 파일 연결 스크립트, 전체 확인 스크립트(`check-all.ps1`) |
 | `config/` | 설정 파일 정본 |
 
 선언에 앱을 더하려면 [apps.md](apps.md) 표에, 개발툴을 더하려면 [dev-tools.md](dev-tools.md) 의 분류 표에 한 줄을 추가한다(URL·경로는 적지 않는다). 선언에서 항목을 빼도 이미 설치된 앱이나 설정은 PC 에서 지워지지 않는다.
@@ -94,3 +94,4 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 |---|---|
 | 단위 테스트 | `Invoke-Pester -Path pc-setup/tests -CI` (Pester 는 `dev-tools.md` 항목이라 손으로 설치한다) |
 | 멱등 확인 | 이미 셋업한 PC 에서 셋업을 두 번 돌리고, 두 번째 요약이 `바꿈` 0·`실패` 0 인지 본다 |
+| 확인 결과가 같은지 | 같은 PC 에서 `pwsh -NoProfile -File pc-setup/tools/check-all.ps1` 을 두 번 돌려 출력이 같은지 본다 |
