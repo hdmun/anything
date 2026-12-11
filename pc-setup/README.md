@@ -76,6 +76,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 - 확인만 하려면 셋업이 보여 주는 **계획**에서 중단한다.
 - 없는 개발툴을 설치하려면 계획의 답에 `개발툴: <분류나 이름>` 을 붙인다(예: `진행, 개발툴: VS Code, lazygit`). 고르는 말은 [SETUP.md](SETUP.md) 「개발툴 고르기」에 있다.
 - 이 PC 에서만 뺀 항목·버전 선택·고른 개발툴은 셋업 끝에 저장할지 묻고, 저장하면 `~/.config/pc-setup/choices.json`(**PC 로컬 선택 파일**)에 남아 다음 실행부터 다시 묻지 않는다. 되돌리려면 시작 줄에 붙이거나(`SETUP.md 를 읽고 셋업해. VS Code 다시 묻기`) 계획에서 `<항목> 다시 묻기` 라고 답한다 → [SETUP.md](SETUP.md) 「PC 로컬 선택 파일」
+- 셋업이 끝난 뒤 `다음` 이라고 답하면 다음에 할 수 있는 일 메뉴(개발툴 설치, 남은 맞춤 다시 하기, 손으로 할 일 돕기)를 보이고 고른 일을 이어서 한다 → [SETUP.md](SETUP.md) 「8. 다음에 할 수 있는 일」
 - 결과 말의 뜻은 [SETUP.md](SETUP.md) 「결과 말」에 있다.
 - 앱 업그레이드는 셋업 밖에서 한다(`winget upgrade`, `scoop update`, `pnpm update -g`, 앱 자체 업데이트).
 
