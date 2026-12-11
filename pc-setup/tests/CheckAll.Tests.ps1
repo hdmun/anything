@@ -37,13 +37,13 @@
             Video                   = @(@{ Name = 'NVIDIA GeForce'; Vendor = 'NVIDIA'; DeviceId = 'PCI\VEN_10DE' })
             DisplayDrivers          = @(@{ DeviceId = 'PCI\VEN_10DE'; Provider = 'NVIDIA' })
             OldGit                  = @{ Folder = $false; PathItem = $false }
+            PesterCurrentUserVersions = @('6.0.0')
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
             ScoopApps               = @('git-filter-repo', 'nano')
             WindowsTerminalPackaged = $true
             PnpmGlobal              = @($decl['dev-tools'] | Where-Object { $_['원천'] -eq 'pnpm' } | ForEach-Object { $_['원천 힌트'] })
             GoBin                   = ''
-            PesterCurrentUser       = $true
             WslPackage              = $true
             VirtualMachinePlatform  = $true
             WslDistros              = @('Ubuntu-24.04')
@@ -209,6 +209,19 @@ Describe 'check-all.ps1 판정' {
         $i.status | Should -Be '다름'
     }
 
+    It '현재 사용자 범위 Pester 가 <Versions> 이면 <Status> 다' -ForEach @(
+        @{ Versions = @(); Status = '다름'; Detail = '설치 안 됨' }
+        @{ Versions = @('5.7.1'); Status = '다름'; Detail = '버전 다름: 5.7.1 / 6 이상' }
+        @{ Versions = @('5.7.1', '6.0.0'); Status = '그대로'; Detail = '' }
+        @{ Versions = @('10.0.1'); Status = '그대로'; Detail = '' }
+    ) {
+        $script:facts.PesterCurrentUserVersions = $Versions
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/Pester'
+        $i.status | Should -Be $Status
+        $i.detail | Should -Be $Detail
+        $i.elevate | Should -BeFalse
+    }
+
     It 'NVIDIA 장치의 드라이버 제공자가 NVIDIA 가 아니면 할 일이다' {
         $script:facts.DisplayDrivers = @(@{ DeviceId = 'PCI\VEN_10DE'; Provider = 'Microsoft' })
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/NVIDIA 드라이버'
@@ -320,6 +333,64 @@ Describe 'check-all.ps1 판정' {
         $i.detail | Should -Be 'winget install --id Fork.Fork -e --scope user'
         $i.group | Should -Be 'Git·버전 관리'
         $i.scope | Should -Be 'user'
+    }
+
+    It '없는 개발툴에 고르면 실행할 설치 명령을 install 로 낸다' -ForEach @(
+        @{ Source = 'winget'; Hint = 'JesseDuffield.lazygit'; Scope = 'user'; Install = 'winget install --id JesseDuffield.lazygit -e --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity' }
+        @{ Source = 'winget'; Hint = 'Unity.Unity.2022'; Scope = ''; Install = 'winget install --id Unity.Unity.2022 -e --accept-package-agreements --accept-source-agreements --disable-interactivity' }
+        @{ Source = 'winget msstore'; Hint = 'XP8CBJ40XLBWKX'; Scope = ''; Install = 'winget install --id XP8CBJ40XLBWKX -e --source msstore --accept-package-agreements --accept-source-agreements --disable-interactivity' }
+        @{ Source = 'scoop'; Hint = 'main/nano'; Scope = ''; Install = 'scoop install main/nano' }
+        @{ Source = 'pnpm'; Hint = 'opencode-ai'; Scope = ''; Install = 'pnpm add -g opencode-ai' }
+        @{ Source = 'go'; Hint = 'golang.org/x/tools/gopls'; Scope = ''; Install = 'go install golang.org/x/tools/gopls@latest' }
+        @{ Source = '공식 배포'; Hint = 'Bun 공식 설치 스크립트'; Scope = ''; Install = '' }
+    ) {
+        Get-DevToolInstall -Source $Source -Hint $Hint -Scope $Scope | Should -BeExactly $Install
+    }
+
+    It 'VS Code·lazygit 이 없으면 둘 다 할 일이고, 설치 명령이 있으며 승격 항목이 아니다' {
+        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -notin @('Microsoft.VisualStudioCode', 'JesseDuffield.lazygit') })
+        $script:facts.GoBin = $TestDrive
+        foreach ($exe in @('gopls', 'staticcheck', 'buf', 'protoc-gen-go', 'protoc-gen-go-grpc')) {
+            Set-Content -LiteralPath (Join-Path $TestDrive "$exe.exe") -Value '' -Encoding UTF8
+        }
+        $report = Get-ReportFor -Facts $script:facts -Categories 'dev-tools'
+        foreach ($id in @('dev-tools/VS Code', 'dev-tools/lazygit')) {
+            $i = Get-Item1 $report $id
+            $i.status | Should -Be '할 일'
+            $i.install | Should -Match '^winget install --id \S+ -e --scope user '
+            $i.elevate | Should -BeFalse
+        }
+        @($report.categories[0].items | Where-Object { $_.status -ne '그대로' }).Count | Should -Be 2
+    }
+
+    It 'machine 범위 winget 개발툴은 승격 항목이다' {
+        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -ne 'Notepad++.Notepad++' })
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Notepad++'
+        $i.status | Should -Be '할 일'
+        $i.elevate | Should -BeTrue
+        $i.install | Should -Match '--scope machine'
+    }
+
+    It '공식 배포 개발툴은 없어도 설치 명령이 비어 있다 (셋업이 설치하지 않는다)' {
+        $script:facts.Commands.bun = $null
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Bun'
+        $i.status | Should -Be '할 일'
+        $i.install | Should -BeExactly ''
+        $i.detail | Should -Match 'Bun 공식 문서'
+    }
+
+    It 'scoop 이 없으면 scoop 개발툴은 설치 명령이 비고, scoop 을 먼저 설치하라는 할 일이다' {
+        $script:facts.Commands.scoop = $null
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/nano'
+        $i.status | Should -Be '할 일'
+        $i.detail | Should -BeExactly 'scoop 을 먼저 설치한 뒤 scoop install main/nano'
+        $i.install | Should -BeExactly ''
+    }
+
+    It '설치된 개발툴은 설치 명령이 비어 있다' {
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Fork'
+        $i.status | Should -Be '그대로'
+        $i.install | Should -BeExactly ''
     }
 
     It 'Unity 에디터는 winget 에 없어도 Hub 설치 폴더에 그 버전 줄 폴더가 있으면 그대로다' {

@@ -1,6 +1,6 @@
 # pc-setup
 
-Windows 11 집 PC 를 **선언**대로(앱·외부 스킬·설정 파일·Windows 설정·저장소 도구) 맞추는 **셋업** 도구다. **개발툴**은 설치하지 않고 확인만 해서, 없으면 설치 안내를 `할 일` 로 알린다. 셋업은 에이전트 CLI(Claude Code·agy·Codex)가 [SETUP.md](SETUP.md) 를 읽고 진행한다. 여러 번 돌려도 결과가 같고(멱등), 선언에 없는 것은 보지도 알리지도 지우지도 않는다. 용어는 [CONTEXT.md](CONTEXT.md) 를 따른다.
+Windows 11 집 PC 를 **선언**대로(앱·외부 스킬·설정 파일·Windows 설정·저장소 도구) 맞추는 **셋업** 도구다. **개발툴**은 기본으로 확인만 하고, 사람이 **계획**에서 고른 것만 설치한다. 고르지 않은 없는 개발툴은 설치 안내를 `할 일` 로 알린다. 셋업은 에이전트 CLI(Claude Code·agy·Codex)가 [SETUP.md](SETUP.md) 를 읽고 진행한다. 여러 번 돌려도 결과가 같고(멱등), 선언에 없는 것은 보지도 알리지도 지우지도 않는다. 용어는 [CONTEXT.md](CONTEXT.md) 를 따른다.
 
 ## 새 PC
 
@@ -74,6 +74,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 `<저장소>\pc-setup` 폴더에서 에이전트를 띄우고 `SETUP.md 를 읽고 셋업해` 라고 친다. 어느 권한 모드로 열어도 된다. 자동 승인 모드가 아니면 에이전트 도구가 명령마다 묻는다.
 
 - 확인만 하려면 셋업이 보여 주는 **계획**에서 중단한다.
+- 없는 개발툴을 설치하려면 계획의 답에 `개발툴: <분류나 이름>` 을 붙인다(예: `진행, 개발툴: VS Code, lazygit`). 고르는 말은 [SETUP.md](SETUP.md) 「개발툴 고르기」에 있다.
 - 결과 말의 뜻은 [SETUP.md](SETUP.md) 「결과 말」에 있다.
 - 앱 업그레이드는 셋업 밖에서 한다(`winget upgrade`, `scoop update`, `pnpm update -g`, 앱 자체 업데이트).
 
@@ -92,6 +93,6 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 | 대상 | 방법 |
 |---|---|
-| 단위 테스트 | `Invoke-Pester -Path pc-setup/tests -CI` (Pester 는 `dev-tools.md` 항목이라 손으로 설치한다) |
+| 단위 테스트 | `Invoke-Pester -Path pc-setup/tests -CI` (Pester 6 이상은 [apps.md](apps.md) 의 기반 도구라 셋업이 현재 사용자 범위에 설치한다) |
 | 멱등 확인 | 이미 셋업한 PC 에서 셋업을 두 번 돌리고, 두 번째 요약이 `바꿈` 0·`실패` 0 인지 본다 |
 | 확인 결과가 같은지 | 같은 PC 에서 `pwsh -NoProfile -File pc-setup/tools/check-all.ps1` 을 두 번 돌려 출력이 같은지 본다 |
