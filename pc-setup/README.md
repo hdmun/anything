@@ -75,6 +75,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 - 확인만 하려면 셋업이 보여 주는 **계획**에서 중단한다.
 - 없는 개발툴을 설치하려면 계획의 답에 `개발툴: <분류나 이름>` 을 붙인다(예: `진행, 개발툴: VS Code, lazygit`). 고르는 말은 [SETUP.md](SETUP.md) 「개발툴 고르기」에 있다.
+- 이 PC 에서만 뺀 항목·버전 선택·고른 개발툴은 셋업 끝에 저장할지 묻고, 저장하면 `~/.config/pc-setup/choices.json`(**PC 로컬 선택 파일**)에 남아 다음 실행부터 다시 묻지 않는다. 되돌리려면 시작 줄에 붙이거나(`SETUP.md 를 읽고 셋업해. VS Code 다시 묻기`) 계획에서 `<항목> 다시 묻기` 라고 답한다 → [SETUP.md](SETUP.md) 「PC 로컬 선택 파일」
 - 결과 말의 뜻은 [SETUP.md](SETUP.md) 「결과 말」에 있다.
 - 앱 업그레이드는 셋업 밖에서 한다(`winget upgrade`, `scoop update`, `pnpm update -g`, 앱 자체 업데이트).
 
@@ -84,7 +85,7 @@ irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1
 
 | 폴더 | 담는 것 |
 |---|---|
-| `tools/` | PATH 추가·설정 파일 연결 스크립트, 전체 확인 스크립트(`check-all.ps1`) |
+| `tools/` | PATH 추가·설정 파일 연결 스크립트, 전체 확인 스크립트(`check-all.ps1`), PC 로컬 선택 파일 쓰기 스크립트(`set-choice.ps1`) |
 | `config/` | 설정 파일 정본 |
 
 선언에 앱을 더하려면 [apps.md](apps.md) 표에, 개발툴을 더하려면 [dev-tools.md](dev-tools.md) 의 분류 표에 한 줄을 추가한다(URL·경로는 적지 않는다). 선언에서 항목을 빼도 이미 설치된 앱이나 설정은 PC 에서 지워지지 않는다.
