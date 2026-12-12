@@ -280,6 +280,23 @@ Describe 'check-all.ps1 판정' {
         $script:invoked.Count | Should -Be 3
     }
 
+    It '거는 방법 칸을 link-config.ps1 -Mode 로 바꾼다' {
+        $rows = @(
+            [ordered]@{ '설정 파일' = 'a'; '원래 자리' = '~/.a'; '거는 방법' = '링크'; '저장소 정본' = 'config/a' }
+            [ordered]@{ '설정 파일' = 'b'; '원래 자리' = '~/.b'; '거는 방법' = '로컬 파일이 include'; '저장소 정본' = 'config/b' }
+            [ordered]@{ '설정 파일' = 'c'; '원래 자리' = '~/.c'; '거는 방법' = '로컬 파일에 정본 값을 합침'; '저장소 정본' = 'config/c' }
+        )
+        $items = Get-ConfigFileItems -Rows $rows -Facts $script:facts -PcSetupDir $script:pcSetupDir -Invoker { '그대로' }
+        @($items | ForEach-Object { $_.mode }) | Should -Be @('Link', 'GitInclude', 'JsonMerge')
+    }
+
+    It '모르는 거는 방법은 link-config.ps1 을 부르지 않고 확인 못 함이다' {
+        $rows = @([ordered]@{ '설정 파일' = 'x'; '원래 자리' = '~/.x'; '거는 방법' = '복사'; '저장소 정본' = 'config/x' })
+        $items = Get-ConfigFileItems -Rows $rows -Facts $script:facts -PcSetupDir $script:pcSetupDir -Invoker { throw 'called' }
+        $items[0].status | Should -Be '확인 못 함'
+        $items[0].detail | Should -Be '모르는 거는 방법: 복사'
+    }
+
     It 'Windows Terminal 이 없으면 링크를 확인하지 않고 할 일이다' {
         $script:facts.WindowsTerminalPackaged = $false
         $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -ne 'Microsoft.WindowsTerminal' })

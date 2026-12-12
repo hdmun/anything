@@ -685,6 +685,13 @@ function Get-ConfigFileTarget {
     return ''
 }
 
+# config-files.md 의 거는 방법 칸 → link-config.ps1 -Mode
+$script:ConfigFileModes = @{
+    '링크'                     = 'Link'
+    '로컬 파일이 include'      = 'GitInclude'
+    '로컬 파일에 정본 값을 합침' = 'JsonMerge'
+}
+
 function Get-ConfigFileItems {
     # Invoker: @{ Source; Target; Mode } → link-config.ps1 -Check 출력 한 줄. 테스트에서 바꿔 끼운다.
     param([object[]]$Rows, [hashtable]$Facts, [string]$PcSetupDir, [scriptblock]$Invoker)
@@ -695,9 +702,13 @@ function Get-ConfigFileItems {
     }
     $items = foreach ($row in $Rows) {
         $name = $row['설정 파일']
-        $mode = if ($row['거는 방법'] -eq '링크') { 'Link' } else { 'GitInclude' }
+        $mode = $script:ConfigFileModes[$row['거는 방법']]
         $sourcePath = Join-Path $PcSetupDir ($row['저장소 정본'].Replace('/', '\'))
         $target = Get-ConfigFileTarget -Name $name -Cell $row['원래 자리'] -Facts $Facts
+        if (-not $mode) {
+            New-CheckItem -CategoryId 'config-files' -Name $name -Status '확인 못 함' -Detail "모르는 거는 방법: $($row['거는 방법'])" -Extra ([ordered]@{ mode = ''; target = $target })
+            continue
+        }
         $line = if ($target) { [string](& $Invoker @{ Source = $sourcePath; Target = $target; Mode = $mode }) } else { '' }
         $status = '그대로'
         $detail = ''
