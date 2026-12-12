@@ -26,7 +26,7 @@
 3. **저장소 파일을 고치지 않는다.** 셋업은 PC 만 바꾼다. 선언 쪽 문제(확인 기준이 틀림 등)를 찾으면 끝 요약의 `할 일:` 에 "선언 수정 제안: …"으로만 남긴다. 사람이 어떤 항목을 "모든 PC 에서 빼자"고 하면 그것도 선언 수정 제안이다. 이 PC 에서만 빼는 것은 저장소 밖의 **PC 로컬 선택 파일**에 남긴다(아래 「PC 로컬 선택 파일」).
 4. **PATH·설정 파일·PC 로컬 선택 파일은 반드시 `tools/` 스크립트로 맞춘다.**
    - 사용자 PATH: `pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <경로> [-Prepend] [-Check]`
-   - 설정 파일: `pwsh -NoProfile -File tools/link-config.ps1 -Source <정본> -Target <원래 자리> -Mode Link|GitInclude [-Check]`
+   - 설정 파일: `pwsh -NoProfile -File tools/link-config.ps1 -Source <정본> -Target <원래 자리> -Mode Link|GitInclude|JsonMerge [-Check]`
    - PC 로컬 선택 파일: `pwsh -NoProfile -File tools/set-choice.ps1 -Choice skip|keep|install|none -Id <항목 id>[,<항목 id>...]`. 선택 파일을 직접 쓰거나 고치지 않는다.
    - `setx`, PATH 를 직접 쓰는 명령, 링크를 직접 만드는 명령(`New-Item -ItemType SymbolicLink`, `mklink` 등)은 쓰지 않는다.
    - 앱 설치 프로그램이 PATH 를 넣지 않아 PATH 만 맞추는 경우도 이 스크립트를 쓴다.
