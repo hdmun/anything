@@ -294,6 +294,162 @@ Describe 'link-config.ps1 -Mode GitInclude' {
     }
 }
 
+Describe 'link-config.ps1 -Mode JsonMerge' {
+    BeforeEach {
+        $testDriveFull = (Get-Item -LiteralPath 'TestDrive:/').FullName
+        $script:caseRoot = Join-Path $testDriveFull ([guid]::NewGuid().ToString('N'))
+        New-Item -Path $script:caseRoot -ItemType Directory -Force | Out-Null
+        $script:utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+        $canon = @'
+{
+    "copyOnSelect": false,
+    "actions": [
+        { "command": "paste", "id": "User.paste" },
+        { "command": "find", "id": "User.find" }
+    ],
+    "newTabMenu": [ { "type": "remainingProfiles" } ],
+    "profiles": { "defaults": { "font": { "face": "D2Coding" } } },
+    "name": "\uba85\ub839 \ud504\ub86c\ud504\ud2b8",
+    "input": "\u001b\r"
+}
+'@
+        $script:srcFile = Join-Path $script:caseRoot 'canon.json'
+        [System.IO.File]::WriteAllText($script:srcFile, $canon, $script:utf8NoBom)
+        $script:srcHash = (Get-FileHash -LiteralPath $script:srcFile).Hash
+        $script:dest = Join-Path $script:caseRoot 'LocalState\settings.json'
+    }
+
+    AfterEach {
+        # 어떤 경우에도 정본은 바뀌지 않는다.
+        (Get-FileHash -LiteralPath $script:srcFile).Hash | Should -Be $script:srcHash
+    }
+
+    It '없음 -> -Check 다름: 없음(폴더도 안 만듦), 실행 정본을 복사한 로컬 파일, 두 번째 그대로' {
+        $r = Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge
+        $r.Line | Should -Be '다름: 없음'
+        Test-Path -LiteralPath (Split-Path -Parent $script:dest) | Should -BeFalse
+
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '바꿈: 로컬 파일 만듦'
+        (Get-Item -LiteralPath $script:dest -Force).LinkType | Should -BeNullOrEmpty
+        (Get-FileHash -LiteralPath $script:dest).Hash | Should -Be $script:srcHash
+
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+    }
+
+    It '앱이 서식·순서를 바꾸고 주석과 로컬 값을 더해도 -Check 그대로' {
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        $local = @'
+// 앱이 다시 쓴 파일
+{
+    "actions":[{"id":"User.find","command":"find"},{"command":"paste","id":"User.paste"},{"command":"copy","id":"User.copy"}],
+    "copyOnSelect":false,
+    "input":"\u001B\r",
+    "name":"명령 프롬프트",
+    "newTabMenu":[{"type":"remainingProfiles"}],
+    "profiles":{"defaults":{"font":{"face":"D2Coding","size":11}},"list":[{"guid":"{1}","name":"Local"}]},
+    "theme":"dark",
+}
+'@
+        [System.IO.File]::WriteAllText($script:dest, $local, $script:utf8NoBom)
+
+        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+        [System.IO.File]::ReadAllText($script:dest, $script:utf8NoBom) | Should -Be $local
+    }
+
+    It '정본 값이 다르거나 빠짐 -> -Check 다름: 정본 값 없음(안 바꿈), 실행 백업 후 그 값만 합침, 두 번째 그대로' {
+        Mock Get-BackupStamp { '20261212-101500' }
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        $local = '{"copyOnSelect":true,"actions":[{"command":"paste","id":"User.paste"},{"command":"copy","id":"User.copy"}],"profiles":{"defaults":{"font":{"face":"Consolas","size":11}}},"name":"명령 프롬프트","input":"\u001b\r","newTabMenu":[{"type":"remainingProfiles"}],"theme":"dark"}'
+        [System.IO.File]::WriteAllText($script:dest, $local, $script:utf8NoBom)
+
+        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '다름: 정본 값 없음: copyOnSelect, actions[id=User.find], profiles.defaults.font.face'
+
+        $expectedBackup = "$($script:dest).bak-20261212-101500"
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be "바꿈: 정본 값 합침 (백업: $expectedBackup)"
+        [System.IO.File]::ReadAllText($expectedBackup, $script:utf8NoBom) | Should -Be $local
+
+        $after = Get-Content -LiteralPath $script:dest -Raw | ConvertFrom-Json -AsHashtable
+        $after.copyOnSelect | Should -BeFalse
+        $after.theme | Should -Be 'dark'
+        $after.profiles.defaults.font.face | Should -Be 'D2Coding'
+        $after.profiles.defaults.font.size | Should -Be 11
+        @($after.actions | ForEach-Object { $_.id }) | Should -Be @('User.paste', 'User.copy', 'User.find')
+
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+    }
+
+    It '같은 id 항목이 여럿이면(한 동작에 키 바인딩 여럿) 정본 항목을 담은 것을 찾는다, 로컬 바인딩을 덮지 않는다' {
+        $canon = '{"keybindings":[{"id":"User.find","keys":"ctrl+shift+f"}]}'
+        [System.IO.File]::WriteAllText($script:srcFile, $canon, $script:utf8NoBom)
+        $script:srcHash = (Get-FileHash -LiteralPath $script:srcFile).Hash
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        $local = '{"keybindings":[{"id":"User.find","keys":"f3"},{"id":"User.find","keys":"ctrl+shift+f"}]}'
+        [System.IO.File]::WriteAllText($script:dest, $local, $script:utf8NoBom)
+
+        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+
+        [System.IO.File]::WriteAllText($script:dest, '{"keybindings":[{"id":"User.find","keys":"f3"}]}', $script:utf8NoBom)
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -BeLike '바꿈: 정본 값 합침 *'
+        $after = Get-Content -LiteralPath $script:dest -Raw | ConvertFrom-Json -AsHashtable
+        @($after.keybindings | ForEach-Object { $_.keys }) | Should -Be @('ctrl+shift+f')
+    }
+
+    It '정본을 가리키는 링크 -> -Check 다름: 링크(안 바꿈), 실행 링크를 지우고 일반 파일로, 그 뒤 로컬 파일을 고쳐도 정본 그대로' {
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        New-Item -ItemType SymbolicLink -Path $script:dest -Target $script:srcFile -Force | Out-Null
+
+        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '다름: 링크(로컬 파일이 아님)'
+
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '바꿈: 링크를 로컬 파일로 바꿈'
+        (Get-Item -LiteralPath $script:dest -Force).LinkType | Should -BeNullOrEmpty
+        $bytes = [System.IO.File]::ReadAllBytes($script:dest)
+        ($bytes[0] -eq 0xEF) | Should -BeFalse
+        $text = [System.IO.File]::ReadAllText($script:dest, $script:utf8NoBom)
+        $text | Should -Match '명령 프롬프트'
+        $text | Should -Match '\\u001[bB]\\r'
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+
+        [System.IO.File]::AppendAllText($script:dest, ' ')
+    }
+
+    It '끊어진 링크 -> 실행 정본 값만 담은 로컬 파일로 바꿈' {
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        New-Item -ItemType SymbolicLink -Path $script:dest -Target (Join-Path $script:caseRoot 'gone.json') -Force | Out-Null
+
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '바꿈: 링크를 로컬 파일로 바꿈'
+        (Get-Item -LiteralPath $script:dest -Force).LinkType | Should -BeNullOrEmpty
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).Line | Should -Be '그대로'
+    }
+
+    It 'JSON 으로 읽지 못하는 로컬 파일 -> -Check·실행 모두 실패, 파일은 그대로' {
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:dest, '{ nope', $script:utf8NoBom)
+
+        $r = Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge
+        $r.Line | Should -BeLike '실패: 로컬 파일을 JSON 으로 읽지 못했다: *'
+        $r.ExitCode | Should -Be 1
+
+        $before = Get-TreeSnapshot -Root $script:caseRoot
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode JsonMerge).ExitCode | Should -Be 1
+        Get-TreeSnapshot -Root $script:caseRoot | Should -Be $before
+    }
+
+    It '폴더가 있음 -> 실패: 설정 파일 자리에 폴더가 있다, 종료 코드 1' {
+        New-Item -Path $script:dest -ItemType Directory -Force | Out-Null
+        $r = Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode JsonMerge
+        $r.Line | Should -Be '실패: 설정 파일 자리에 폴더가 있다'
+        $r.ExitCode | Should -Be 1
+    }
+
+    It '저장소의 Windows Terminal 정본을 그대로 복사한 파일은 그대로다' {
+        $real = Join-Path $PSScriptRoot '..' 'config' 'windows-terminal.json'
+        New-Item -Path (Split-Path -Parent $script:dest) -ItemType Directory -Force | Out-Null
+        Copy-Item -LiteralPath $real -Destination $script:dest
+        (Invoke-Main -Source $real -Target $script:dest -Mode JsonMerge -Check).Line | Should -Be '그대로'
+    }
+}
+
 Describe 'link-config.ps1 에러 처리' {
     BeforeEach {
         $testDriveFull = (Get-Item -LiteralPath 'TestDrive:/').FullName
@@ -321,9 +477,9 @@ Describe 'link-config.ps1 에러 처리' {
         $r.ExitCode | Should -Be 1
     }
 
-    It '-Mode 가 Link·GitInclude 가 아님 -> 실패: Mode 는 Link 또는 GitInclude 다' {
+    It '-Mode 가 Link·GitInclude·JsonMerge 가 아님 -> 실패: Mode 는 Link, GitInclude, JsonMerge 가운데 하나다' {
         $r = Invoke-Main -Source $script:srcFile -Target $script:dest -Mode Copy
-        $r.Line | Should -Be '실패: Mode 는 Link 또는 GitInclude 다'
+        $r.Line | Should -Be '실패: Mode 는 Link, GitInclude, JsonMerge 가운데 하나다'
         $r.ExitCode | Should -Be 1
     }
 
@@ -389,7 +545,7 @@ Describe 'link-config.ps1 (자식 pwsh -File)' {
     It '-Mode 잘못됨 -> 한 줄 실패, 종료 코드 1' {
         $out = @(& pwsh -NoProfile -File $script:toolPath -Source $script:srcFile -Target $script:dest -Mode Copy)
         $LASTEXITCODE | Should -Be 1
-        $out | Should -Be @('실패: Mode 는 Link 또는 GitInclude 다')
+        $out | Should -Be @('실패: Mode 는 Link, GitInclude, JsonMerge 가운데 하나다')
     }
 
     It '폴더 자리 -> 한 줄 실패, 종료 코드 1' {
@@ -426,6 +582,6 @@ Describe 'link-config.ps1 출력 인코딩 (자식 pwsh -File, 바이트)' {
     It '실패 줄도 UTF-8 바이트다, 종료 코드 1' {
         $r = Invoke-ChildRaw -Arguments @('-Source', $script:srcFile, '-Target', $script:dest, '-Mode', 'Copy')
         $r.ExitCode | Should -Be 1
-        $r.Bytes | Should -Be ([System.Text.UTF8Encoding]::new($false).GetBytes("실패: Mode 는 Link 또는 GitInclude 다`r`n"))
+        $r.Bytes | Should -Be ([System.Text.UTF8Encoding]::new($false).GetBytes("실패: Mode 는 Link, GitInclude, JsonMerge 가운데 하나다`r`n"))
     }
 }
