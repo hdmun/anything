@@ -290,6 +290,12 @@ Describe 'check-all.ps1 판정' {
         @($items | ForEach-Object { $_.mode }) | Should -Be @('Link', 'GitInclude', 'JsonMerge')
     }
 
+    It 'Windows Terminal 은 링크가 아니라 로컬 파일에 정본 값을 합친다(JsonMerge)' {
+        $report = Get-ReportFor -Facts $script:facts -Categories 'config-files'
+        (Get-Item1 $report 'config-files/Windows Terminal').mode | Should -Be 'JsonMerge'
+        (Get-Item1 $report 'config-files/nano').mode | Should -Be 'Link'
+    }
+
     It '모르는 거는 방법은 link-config.ps1 을 부르지 않고 확인 못 함이다' {
         $rows = @([ordered]@{ '설정 파일' = 'x'; '원래 자리' = '~/.x'; '거는 방법' = '복사'; '저장소 정본' = 'config/x' })
         $items = Get-ConfigFileItems -Rows $rows -Facts $script:facts -PcSetupDir $script:pcSetupDir -Invoker { throw 'called' }
