@@ -27,13 +27,13 @@
 
 ## Windows Terminal
 
-- 원래 자리는 Windows Terminal 의 설치 방식(winget·Microsoft Store 등)에 따라 다르다. 이 PC 에 설치된 Windows Terminal 이 실제로 읽는 settings.json 을 공식 문서에서 찾아 쓴다([settings.json 위치](https://learn.microsoft.com/en-us/windows/terminal/install#settings-json-file)).
+- 원래 자리는 Windows Terminal 의 설치 방식(winget·Microsoft Store 등)에 따라 다르다. 이 PC 에 설치된 Windows Terminal 이 실제로 읽는 settings.json 을 공식 문서(Microsoft Learn 의 Windows Terminal 설치 문서 「settings.json 파일」)에서 찾아 쓴다.
 - 개발툴 Windows Terminal([dev-tools.md](dev-tools.md))에 의존한다.
 - settings.json 은 이 PC 의 **로컬 파일**이다. Windows Terminal 이 설정을 저장할 때 이 파일을 다시 쓴다(키 뒤 공백·`actions` 순서 등). 그래서 링크로 걸지 않는다.
 - 확인 기준: 정본의 값이 로컬 파일에 모두 있으면 `그대로`다. 배열 항목은 `guid`·`id`·`name` 으로 맞춰 보고, 순서·서식·주석과 정본에 없는 값(PC 의 프로필 목록 등)은 따지지 않는다.
 - 맞춤은 빠진(다른) 정본 값만 로컬 파일에 합친다. 그 전 파일은 `settings.json.bak-<yyyyMMdd-HHmmss>` 로 백업한다.
 - 정본에는 모든 PC 에 같은 값만 둔다. PC 마다 다른 `profiles.list`(Windows Terminal 이 셸을 찾아 만드는 목록)는 넣지 않는다.
-- JSON fragment([JSON fragment extensions](https://learn.microsoft.com/en-us/windows/terminal/json-fragment-extensions))는 쓰지 않는다. 공식 문서가 다루는 fragment 내용은 프로필(`profiles`)과 색 구성표(`schemes`)뿐이다. 정본의 `keybindings`·`copyOnSelect`·`copyFormatting`·`defaultProfile`·`newTabMenu`·`profiles.defaults` 를 fragment 에 둘 수 있다는 근거가 없다.
+- JSON fragment(Microsoft Learn 의 Windows Terminal 문서 「JSON fragment extensions」)는 쓰지 않는다. 공식 문서가 다루는 fragment 내용은 프로필(`profiles`)과 색 구성표(`schemes`)뿐이다. 정본의 `keybindings`·`copyOnSelect`·`copyFormatting`·`defaultProfile`·`newTabMenu`·`profiles.defaults` 를 fragment 에 둘 수 있다는 근거가 없다.
 
 ### 링크로 걸린 PC 옮기기
 
@@ -47,7 +47,7 @@
 
 ## nano
 
-- nano 는 `~/.nanorc` 를 시작할 때 읽는다([nanorc(5)](https://www.nano-editor.org/dist/latest/nanorc.5.html)). 이 파일을 쓴다는 설명은 없다. 그래서 링크로 둔다.
+- nano 는 `~/.nanorc` 를 시작할 때 읽는다(nanorc(5) 매뉴얼). 이 파일을 쓴다는 설명은 없다. 그래서 링크로 둔다.
 
 ## Codex 설정 스냅샷 (보관 전용)
 
