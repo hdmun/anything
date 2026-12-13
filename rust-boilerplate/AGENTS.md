@@ -33,7 +33,7 @@
 
 ## 타입과 트레이트
 
-- 공개 타입은 `Debug` 를 구현한다. 라이브러리 공개 타입은 의미가 맞는 `Clone`·`PartialEq`·`Eq`·`Hash`·`Default` 를 `#[derive]` 로 붙이고, 애플리케이션은 필요할 때 더한다.
+- 라이브러리 공개 타입은 의미가 맞는 `Clone`·`PartialEq`·`Eq`·`Hash`·`Default` 를 `#[derive]` 로 붙이고, 애플리케이션은 필요할 때 더한다.
 - 변환은 `From`·`TryFrom`, 문자열 파싱은 `FromStr` 로 구현한다.
 - 잘못된 상태는 타입으로 만들 수 없게 한다: 상태는 bool·`Option` 필드 조합 대신 데이터를 담은 enum 으로 나타낸다(`enum Conn { Idle, Open(Socket) }`).
 - 외부 입력은 들어오는 경계에서 `TryFrom`·`FromStr` 으로 검증된 타입(newtype 등)으로 바꾸고, 안쪽 코드는 그 타입을 믿는다.
