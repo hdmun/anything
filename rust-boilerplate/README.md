@@ -18,7 +18,7 @@
 
 1. 새 폴더에 내용을 꺼낸다. `target/` 같은 빌드 결과는 따라오지 않는다.
    `git -C <저장소> archive HEAD:rust-boilerplate | tar -x -C <새 폴더>`
-2. 새 폴더에서 `git init` 한다.
+2. 새 폴더에서 `git init` 하고, 훅 실행 권한을 기록한다(Windows 에서 꺼내면 빠진다): `git add --chmod=+x .githooks/pre-commit`
 3. 이름을 바꾼다: `crates/domain`·`crates/app` 폴더와 각 `Cargo.toml` 의 `name`, `crates/app/Cargo.toml` 의 `domain` 의존성, `crates/app/src/main.rs` 의 `use domain::`.
 4. 훅을 켠다: `git config core.hooksPath .githooks`
 5. cargo-deny 를 설치한다: `cargo install --locked cargo-deny`. 없으면 `cargo xtask verify` 가 deny 검사를 크게 알리고 건너뛴다. CI 에서는 실패한다.
