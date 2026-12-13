@@ -1,0 +1,4 @@
+#!/bin/sh
+# 켜기: git config core.hooksPath .githooks
+# 커밋 전에 검증 진입점 하나를 돈다. 실패하면 커밋을 멈춘다.
+exec cargo xtask verify
