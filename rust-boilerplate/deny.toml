@@ -1,0 +1,25 @@
+# cargo-deny 설정. cargo-deny 의 기본 템플릿(deny.template.toml)에서 이 보일러플레이트가
+# 기본값과 다르게 쓰는 키만 남겼다. 나머지 키는 기본값을 쓴다.
+
+[graph]
+all-features = true
+
+[advisories]
+# 무시할 RUSTSEC ID 는 이유와 함께 적는다: { id = "RUSTSEC-0000-0000", reason = "..." }
+ignore = []
+
+[licenses]
+# 의존성을 더해 새 라이선스가 나오면 검토한 뒤 더한다.
+allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+
+[licenses.private]
+# publish = false 인 workspace 크레이트는 라이선스 검사에서 뺀다.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
