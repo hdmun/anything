@@ -1,7 +1,7 @@
 //! 검증 진입점. `cargo xtask verify` 로 부른다.
 //!
 //! fmt·clippy·test·doc·deny 를 차례로 돌리고 하나라도 실패하면 실패 코드로 끝난다.
-//! 경고는 `CARGO_BUILD_WARNINGS=deny` 와 `RUSTDOCFLAGS=-D warnings` 로 오류가 된다.
+//! 경고(rustc·clippy·rustdoc)는 `CARGO_BUILD_WARNINGS=deny` 로 오류가 된다.
 //! pre-commit 훅, CI, `AGENTS.md` 가 모두 이 명령 하나를 부른다.
 
 use std::env;
@@ -53,7 +53,6 @@ fn run_cargo(args: &[&str]) -> bool {
     Command::new("cargo")
         .args(args)
         .env("CARGO_BUILD_WARNINGS", "deny")
-        .env("RUSTDOCFLAGS", "-D warnings")
         .status()
         .is_ok_and(|status| status.success())
 }
