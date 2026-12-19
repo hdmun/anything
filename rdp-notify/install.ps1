@@ -30,6 +30,69 @@ function Invoke-Register {
     return $LASTEXITCODE
 }
 
+function Get-TracePath {
+    # 등록 흔적: 관리자 실행이 작업 상태를 맞춘 뒤 남기는, 일반 권한으로 읽을 수 있는 파일
+    Join-Path $env:LOCALAPPDATA 'rdp-notify\state.json'
+}
+
+function Read-Trace {
+    # 등록 흔적의 작업 인수. 파일이 없거나 읽지 못하면 $null.
+    $path = Get-TracePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        return $null
+    }
+    try {
+        $data = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        return $null
+    }
+    if ($null -eq $data -or $data.arguments -isnot [string]) {
+        return $null
+    }
+    return $data.arguments
+}
+
+function Write-Trace {
+    # 작업 상태가 맞은 뒤에만 부른다. 실패해도 결과 말을 바꾸지 않는다.
+    param([Parameter(Mandatory)][string]$Arguments)
+    try {
+        $path = Get-TracePath
+        New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force -ErrorAction Stop | Out-Null
+        $json = [ordered]@{ arguments = $Arguments } | ConvertTo-Json -Compress
+        [System.IO.File]::WriteAllText($path, $json, [System.Text.UTF8Encoding]::new($false))
+    } catch {
+    }
+}
+
+function Remove-Trace {
+    try {
+        Remove-Item -LiteralPath (Get-TracePath) -Force -ErrorAction Stop
+    } catch {
+    }
+}
+
+function Get-TaskDiffReason {
+    # 실제 작업과 기대 인수를 비교한 다른 점. 같으면 $null.
+    param($Task, [string]$ExpectedArgs)
+    if ($null -eq $Task) {
+        return '작업 없음'
+    }
+    $actualArgs = $null
+    if ($null -ne $Task.Actions) {
+        $firstAction = @($Task.Actions)[0]
+        if ($null -ne $firstAction) {
+            $actualArgs = [string]$firstAction.Arguments
+        }
+    }
+    if ($actualArgs -cne $ExpectedArgs) {
+        return '작업 경로 다름'
+    }
+    if ("$($Task.State)" -eq 'Disabled') {
+        return '작업 꺼짐'
+    }
+    return $null
+}
+
 function Test-EnvFile {
     Test-Path -LiteralPath (Join-Path $PSScriptRoot 'rdp-notify.env') -PathType Leaf
 }
@@ -37,34 +100,28 @@ function Test-EnvFile {
 function Invoke-Main {
     param([switch]$Check)
 
-    if (-not (Test-Admin)) {
-        if ($Check) {
-            Write-Output '확인 못 함: 관리자 필요'
-        } else {
-            Write-Output '실패: 관리자 필요'
-        }
+    $isAdmin = Test-Admin
+    if (-not $isAdmin -and -not $Check) {
+        Write-Output '실패: 관리자 필요'
         return
     }
 
-    $task = Get-RdpNotifyTask
-    $expectedArgs = Get-ExpectedArguments
+    if (-not $isAdmin) {
+        # 일반 권한에서는 작업이 보이지 않는다. 관리자 실행이 남긴 등록 흔적으로 판정한다.
+        $traceArgs = Read-Trace
+        if ($null -eq $traceArgs) {
+            Write-Output '확인 못 함: 관리자 필요'
+            return
+        }
+    }
 
-    $diffReason = $null
-    if ($null -eq $task) {
-        $diffReason = '작업 없음'
+    $expectedArgs = Get-ExpectedArguments
+    if ($isAdmin) {
+        $diffReason = Get-TaskDiffReason -Task (Get-RdpNotifyTask) -ExpectedArgs $expectedArgs
+    } elseif ($traceArgs -cne $expectedArgs) {
+        $diffReason = '작업 경로 다름'
     } else {
-        $actualArgs = $null
-        if ($null -ne $task.Actions) {
-            $firstAction = @($task.Actions)[0]
-            if ($null -ne $firstAction) {
-                $actualArgs = [string]$firstAction.Arguments
-            }
-        }
-        if ($actualArgs -cne $expectedArgs) {
-            $diffReason = '작업 경로 다름'
-        } elseif ("$($task.State)" -eq 'Disabled') {
-            $diffReason = '작업 꺼짐'
-        }
+        $diffReason = $null
     }
 
     $envPath = Join-Path $PSScriptRoot 'rdp-notify.env'
@@ -79,11 +136,18 @@ function Invoke-Main {
         } else {
             $exitCode = Invoke-Register
             if ($exitCode -ne 0) {
+                # 작업이 맞지 않으니 예전 등록 흔적을 지워 일반 권한 확인이 그대로로 읽지 않게 한다.
+                Remove-Trace
                 Write-Output "실패: register.ps1 종료 코드 $exitCode"
                 return
             }
             $result = '바꿈 (작업 등록)'
         }
+    }
+
+    # 관리자 맞춤 실행이 작업 상태를 맞췄다(이미 맞았거나 방금 등록했다). -Check 는 읽기만 한다.
+    if ($isAdmin -and -not $Check) {
+        Write-Trace -Arguments $expectedArgs
     }
 
     if ($hasEnv) {
