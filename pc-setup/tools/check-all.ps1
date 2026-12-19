@@ -2,7 +2,7 @@
 # 사용: pwsh -NoProfile -File tools/check-all.ps1 [-Category <분류 id>[,<분류 id>...]] [-ChoicesPath <선택 파일>]
 #   분류 id: fixed, windows-settings, apps, external-skills, config-files, repo-tools, dev-tools (빼면 전부)
 #   -ChoicesPath: PC 로컬 선택 파일 경로. 빼면 ~/.config/pc-setup/choices.json. 항목마다 그 선택을 choice 로 붙인다.
-# PC 상태를 바꾸지 않는다. 설정 파일·저장소 도구는 -Check 로만 부른다. 승격 저장소 도구는 실행하지 않는다.
+# PC 상태를 바꾸지 않는다. 설정 파일·저장소 도구(승격 도구 포함)는 일반 권한 -Check 로만 부른다.
 # 표준 출력에 JSON 하나를 쓴다. 형식은 SETUP.md 「check-all.ps1 출력」에 있다.
 # 모르는 분류를 받거나 선언 파일을 읽지 못하면 표준 오류에 까닭을 쓰고 종료 코드 1, 그 밖에는 0 이다.
 param(
@@ -746,6 +746,7 @@ function ConvertFrom-InstallCheckLine {
     if ($main.StartsWith('할 일:')) { return @{ Status = '할 일'; Detail = $main.Substring('할 일:'.Length).Trim(); Todo = $todo } }
     if ($main -match '^다름\b') { return @{ Status = '다름'; Detail = $main; Todo = $todo } }
     if ($main -match '^실패\b') { return @{ Status = '실패'; Detail = $main; Todo = $todo } }
+    if ($main.StartsWith('확인 못 함:')) { return @{ Status = '확인 못 함'; Detail = $main.Substring('확인 못 함:'.Length).Trim(); Todo = $todo } }
     return @{ Status = '확인 못 함'; Detail = 'install.ps1 출력을 읽지 못함'; Todo = $todo }
 }
 
@@ -754,14 +755,15 @@ function Get-RepoToolItems {
     param([object[]]$Rows, [hashtable]$Facts, [scriptblock]$Invoker)
     $items = foreach ($row in $Rows) {
         $name = $row['도구']
-        if (Test-ElevateCell $row['승격']) {
-            # -Check 에도 관리자 권한이 필요해서 실행하지 않는다. 승격 단계 안에서 확인하고 맞춘다.
-            New-CheckItem -CategoryId 'repo-tools' -Name $name -Status '승격 안에서 확인' -Elevate $true
-            continue
-        }
+        $elevate = Test-ElevateCell $row['승격']
         $install = Join-Path $Facts.RepoRoot (Join-Path ($row['저장소 위치'].Replace('/', '\')) 'install.ps1')
         $parsed = ConvertFrom-InstallCheckLine -Line ([string](& $Invoker $install))
-        New-CheckItem -CategoryId 'repo-tools' -Name $name -Status $parsed.Status -Detail $parsed.Detail -Todo $parsed.Todo
+        $status = $parsed.Status
+        if ($elevate -and $status -eq '확인 못 함') {
+            # 승격 도구를 일반 권한으로 확인하지 못했다(예: rdp-notify 등록 흔적 없음). 승격 단계 안에서 확인하고 맞춘다.
+            $status = '승격 안에서 확인'
+        }
+        New-CheckItem -CategoryId 'repo-tools' -Name $name -Status $status -Detail $parsed.Detail -Elevate $elevate -Todo $parsed.Todo
     }
     return , @($items)
 }
