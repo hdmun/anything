@@ -17,7 +17,7 @@ Claude Code·Codex·Antigravity(`agy`)의 **사용자 전역** 규칙 원본이�
 2. 원본을 커밋한다
 3. 저장소 루트에서 `pwsh -NoProfile -File agent-rules/install.ps1` 을 실행한다 (먼저 보려면 `-Check`)
 
-`install.ps1` 은 pc-setup 의 **저장소 도구**다([../pc-setup/repo-tools.md](../pc-setup/repo-tools.md)). 셋업이 `-Check` 와 맞춤 실행을 대신 부른다.
+셋업은 이 도구를 설치하지 않는다. 사람이 `install.ps1` 을 직접 실행한다.
 
 ## 파일 이름
 
@@ -38,7 +38,7 @@ Claude Code·Codex·Antigravity(`agy`)의 **사용자 전역** 규칙 원본이�
 
 ## 출력
 
-표준 출력은 한 줄이다. 셋업이 이 줄을 읽는다.
+표준 출력은 한 줄이다.
 
 | 출력 | 뜻 |
 |---|---|

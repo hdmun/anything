@@ -37,7 +37,7 @@ function Get-TargetDirs {
 }
 
 # 물려받은 PATH 뒤에 레지스트리의 시스템·사용자 PATH 중 빠진 항목을 더한다.
-# 셋업이 같은 실행에서 방금 설치한 python 은 부모 셸이 물려준 PATH 에 없을 수 있다.
+# 방금 설치한 python 은 부모 셸이 물려준 PATH 에 없을 수 있다.
 function Add-RegistryPath {
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $parts = [System.Collections.Generic.List[string]]::new()

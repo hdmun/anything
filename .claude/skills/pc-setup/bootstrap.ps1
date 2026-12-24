@@ -1,11 +1,11 @@
-# pc-setup/bootstrap.ps1 - Windows PowerShell 5.1 (pwsh 7 compatible)
+# .claude/skills/pc-setup/bootstrap.ps1 - Windows PowerShell 5.1 (pwsh 7 compatible)
 # Prepares winget, Git, pwsh, one agent CLI and the repository, then prints
 # the two commands a person types to start the setup. It never elevates itself;
 # only the Git for Windows installer asks UAC once when Git.Git is missing.
 # Default (main branch, claude, no arguments):
-#   irm https://raw.githubusercontent.com/hdmun/anything/main/pc-setup/bootstrap.ps1 | iex
+#   irm https://raw.githubusercontent.com/hdmun/anything/main/.claude/skills/pc-setup/bootstrap.ps1 | iex
 # With arguments (e.g. another agent or a pushed branch):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/hdmun/anything/<branch>/pc-setup/bootstrap.ps1))) -Branch <branch> -Agent agy
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/hdmun/anything/<branch>/.claude/skills/pc-setup/bootstrap.ps1))) -Branch <branch> -Agent agy
 [CmdletBinding()]
 param(
     [string]$Source = 'https://github.com/hdmun/anything.git',
@@ -351,7 +351,7 @@ function Invoke-Bootstrap {
     # 6. Clone
     $anythingRepo = Get-AnythingRepo
     $repoPath = if (-not [string]::IsNullOrWhiteSpace($anythingRepo)) { $anythingRepo } else { Get-DefaultRepoPath }
-    $setupDocPath = Join-Path $repoPath 'pc-setup\SETUP.md'
+    $setupDocPath = Join-Path $repoPath '.claude\skills\pc-setup\SKILL.md'
     if (Test-Path -LiteralPath $repoPath) {
         if (Test-Path -LiteralPath $setupDocPath -PathType Leaf) {
             & $addResult 'clone' $statusSame
@@ -382,10 +382,9 @@ function Invoke-Bootstrap {
     }
 
     # 7. The two commands a person types
-    $setupDir = Join-Path $repoPath 'pc-setup'
-    $cdLine = if ($setupDir.Contains(' ')) { "cd `"$setupDir`"" } else { "cd $setupDir" }
+    $cdLine = if ($repoPath.Contains(' ')) { "cd `"$repoPath`"" } else { "cd $repoPath" }
     $agentCall = if ($agentExe.Contains(' ')) { "& `"$agentExe`"" } else { $agentExe }
-    $prompt = New-Text @(0x0053,0x0045,0x0054,0x0055,0x0050,0x002E,0x006D,0x0064,0x0020,0xB97C,0x0020,0xC77D,0xACE0,0x0020,0xC14B,0xC5C5,0xD574) # read SETUP.md and set up
+    $prompt = New-Text @(0x0070,0x0063,0x002D,0x0073,0x0065,0x0074,0x0075,0x0070,0x0020,0xC2A4,0xD0AC,0xB85C,0x0020,0xC14B,0xC5C5,0xD574) # set up with the pc-setup skill
     $agentFlags = switch ($Agent) {
         'agy'   { '--dangerously-skip-permissions -i' }
         'codex' { '--yolo' }

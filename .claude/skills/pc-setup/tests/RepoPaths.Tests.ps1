@@ -1,6 +1,6 @@
 ﻿Describe 'README 및 스크립트 저장소 경로 표기' {
     BeforeAll {
-        $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path
+        $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
         $script:targetFiles = @(
             'agent-accounts/README.md'
             'agent-accounts/AgentAccounts.ps1'

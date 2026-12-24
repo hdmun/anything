@@ -1,22 +1,27 @@
 ﻿# 선언 표를 읽어 분류별 확인 결과를 JSON 으로 내는 읽기 전용 스크립트.
 # 사용: pwsh -NoProfile -File tools/check-all.ps1 [-Category <분류 id>[,<분류 id>...]] [-ChoicesPath <선택 파일>]
-#   분류 id: fixed, windows-settings, apps, external-skills, config-files, repo-tools, dev-tools (빼면 전부)
+#   분류 id: fixed, windows-settings, apps, external-skills, config-files, dev-tools (빼면 전부)
 #   -ChoicesPath: PC 로컬 선택 파일 경로. 빼면 ~/.config/pc-setup/choices.json. 항목마다 그 선택을 choice 로 붙인다.
-# PC 상태를 바꾸지 않는다. 설정 파일·저장소 도구(승격 도구 포함)는 일반 권한 -Check 로만 부른다.
-# 표준 출력에 JSON 하나를 쓴다. 형식은 SETUP.md 「check-all.ps1 출력」에 있다.
+# PC 상태를 바꾸지 않는다. 설정 파일은 link-config.ps1 -Check 로만 부른다.
+# 표준 출력에 JSON 하나를 쓴다. 같은 PC 상태에서는 출력이 바이트까지 같다.
+#   repo: 저장소의 맨 위 폴더 · choices: 선택 파일의 path, error(읽지 못한 까닭), ignored(쓰지 않은 줄 '<목록>: <id>')
+#   categories[].items[]: id('<분류 id>/<선언 표 첫 칸>'), status, detail, elevate(승격 항목), todo(status 와 별개인 할 일), choice(skip|keep|install|빈 글)
+#     앱·개발툴은 source·hint·scope, 개발툴은 group(절 제목)·install(고르면 실행할 명령. 셋업이 설치하지 않으면 빈 글),
+#     외부 스킬은 method, 설정 파일은 mode·target 을 더 붙인다.
+#   status: 그대로 | 다름 | 할 일 | 확인 못 함 | 실패 | 수동 확인(스크립트가 확인 방법을 모르는 선언 줄)
 # 모르는 분류를 받거나 선언 파일을 읽지 못하면 표준 오류에 까닭을 쓰고 종료 코드 1, 그 밖에는 0 이다.
 param(
     [string[]]$Category,
     [string]$ChoicesPath
 )
 
+# 분류 순서와 선언 자리. Section 이 있으면 그 '## ' 절의 표만 읽고, 없으면 파일의 표를 모두 읽는다.
 $script:CategoryOrder = @(
     [ordered]@{ Id = 'fixed'; Name = '고정 항목'; File = $null }
-    [ordered]@{ Id = 'windows-settings'; Name = 'Windows 설정'; File = 'windows-settings.md' }
-    [ordered]@{ Id = 'apps'; Name = '앱'; File = 'apps.md' }
-    [ordered]@{ Id = 'external-skills'; Name = '외부 스킬'; File = 'external-skills.md' }
-    [ordered]@{ Id = 'config-files'; Name = '설정 파일'; File = 'config-files.md' }
-    [ordered]@{ Id = 'repo-tools'; Name = '저장소 도구'; File = 'repo-tools.md' }
+    [ordered]@{ Id = 'windows-settings'; Name = 'Windows 설정'; File = 'declarations.md'; Section = 'Windows 설정' }
+    [ordered]@{ Id = 'apps'; Name = '앱'; File = 'declarations.md'; Section = '앱' }
+    [ordered]@{ Id = 'external-skills'; Name = '외부 스킬'; File = 'declarations.md'; Section = '외부 스킬' }
+    [ordered]@{ Id = 'config-files'; Name = '설정 파일'; File = 'declarations.md'; Section = '설정 파일' }
     [ordered]@{ Id = 'dev-tools'; Name = '개발툴'; File = 'dev-tools.md' }
 )
 
@@ -251,7 +256,7 @@ function Get-FirstLine {
 }
 
 function Get-ClaudeFolders {
-    # Claude 폴더: ~/.claude 와 서브 계정 폴더(../claude-statusline/README.md 기준) → @( @{ Label; Path } )
+    # Claude 폴더: ~/.claude 와 서브 계정 폴더(저장소의 claude-statusline/README.md 기준) → @( @{ Label; Path } )
     $list = [System.Collections.Generic.List[object]]::new()
     $main = Join-Path $HOME '.claude'
     if (Test-Path -LiteralPath $main -PathType Container) { $list.Add(@{ Label = '~/.claude'; Path = $main }) }
@@ -347,6 +352,12 @@ function Get-PowerAcIndex {
     return [Convert]::ToInt64($hex[$hex.Count - 2], 16)
 }
 
+function Get-RepoRoot {
+    # 스킬 폴더(<저장소>/.claude/skills/pc-setup)가 든 저장소의 맨 위 폴더
+    param([Parameter(Mandatory)][string]$PcSetupDir)
+    return (Resolve-Path (Join-Path $PcSetupDir '..' '..' '..')).Path
+}
+
 function Get-SetupFacts {
     # 고른 분류에 필요한 사실만 모은다. 판정 함수는 이 사전만 읽는다.
     param(
@@ -357,7 +368,7 @@ function Get-SetupFacts {
     $need = { param([string[]]$ids) @($ids | Where-Object { $Categories -contains $_ }).Count -gt 0 }
     $f = @{}
 
-    $f.RepoRoot = (Resolve-Path (Join-Path $PcSetupDir '..')).Path
+    $f.RepoRoot = Get-RepoRoot -PcSetupDir $PcSetupDir
     $f.UserPath = Get-UserPathEntries
     $f.UserEnv = @{
         ANYTHING_REPO = [Environment]::GetEnvironmentVariable('ANYTHING_REPO', 'User')
@@ -685,7 +696,7 @@ function Get-ConfigFileTarget {
     return ''
 }
 
-# config-files.md 의 거는 방법 칸 → link-config.ps1 -Mode
+# 설정 파일 표의 거는 방법 칸 → link-config.ps1 -Mode
 $script:ConfigFileModes = @{
     '링크'                     = 'Link'
     '로컬 파일이 include'      = 'GitInclude'
@@ -726,44 +737,6 @@ function Get-ConfigFileItems {
             else { $status = '확인 못 함'; $detail = 'link-config.ps1 출력을 읽지 못함' }
         }
         New-CheckItem -CategoryId 'config-files' -Name $name -Status $status -Detail $detail -Extra ([ordered]@{ mode = $mode; target = $target })
-    }
-    return , @($items)
-}
-
-function ConvertFrom-InstallCheckLine {
-    # install.ps1 -Check 출력 한 줄 → @{ Status; Detail; Todo }
-    param([AllowEmptyString()][AllowNull()][string]$Line)
-    if ($null -eq $Line) { $Line = '' }
-    $todo = @()
-    $main = $Line
-    $sep = ' · 할 일:'
-    $idx = $Line.IndexOf($sep)
-    if ($idx -ge 0) {
-        $todo += $Line.Substring($idx + $sep.Length).Trim()
-        $main = $Line.Substring(0, $idx)
-    }
-    if ($main -eq '그대로') { return @{ Status = '그대로'; Detail = ''; Todo = $todo } }
-    if ($main.StartsWith('할 일:')) { return @{ Status = '할 일'; Detail = $main.Substring('할 일:'.Length).Trim(); Todo = $todo } }
-    if ($main -match '^다름\b') { return @{ Status = '다름'; Detail = $main; Todo = $todo } }
-    if ($main -match '^실패\b') { return @{ Status = '실패'; Detail = $main; Todo = $todo } }
-    if ($main.StartsWith('확인 못 함:')) { return @{ Status = '확인 못 함'; Detail = $main.Substring('확인 못 함:'.Length).Trim(); Todo = $todo } }
-    return @{ Status = '확인 못 함'; Detail = 'install.ps1 출력을 읽지 못함'; Todo = $todo }
-}
-
-function Get-RepoToolItems {
-    # Invoker: <install.ps1 경로> → -Check 출력 한 줄. 테스트에서 바꿔 끼운다.
-    param([object[]]$Rows, [hashtable]$Facts, [scriptblock]$Invoker)
-    $items = foreach ($row in $Rows) {
-        $name = $row['도구']
-        $elevate = Test-ElevateCell $row['승격']
-        $install = Join-Path $Facts.RepoRoot (Join-Path ($row['저장소 위치'].Replace('/', '\')) 'install.ps1')
-        $parsed = ConvertFrom-InstallCheckLine -Line ([string](& $Invoker $install))
-        $status = $parsed.Status
-        if ($elevate -and $status -eq '확인 못 함') {
-            # 승격 도구를 일반 권한으로 확인하지 못했다(예: rdp-notify 등록 흔적 없음). 승격 단계 안에서 확인하고 맞춘다.
-            $status = '승격 안에서 확인'
-        }
-        New-CheckItem -CategoryId 'repo-tools' -Name $name -Status $status -Detail $parsed.Detail -Elevate $elevate -Todo $parsed.Todo
     }
     return , @($items)
 }
@@ -890,7 +863,7 @@ function Get-DevToolItems {
 
 # 선택 종류 → 그 선택을 둘 수 있는 분류. skip 은 고정 항목만 빼고 모두.
 $script:ChoiceKinds = [ordered]@{
-    skip    = @('windows-settings', 'apps', 'external-skills', 'config-files', 'repo-tools', 'dev-tools')
+    skip    = @('windows-settings', 'apps', 'external-skills', 'config-files', 'dev-tools')
     keep    = @('apps')
     install = @('dev-tools')
 }
@@ -976,7 +949,6 @@ function Get-CheckReport {
         [hashtable]$Facts,
         [string]$PcSetupDir,
         [scriptblock]$LinkConfigInvoker,
-        [scriptblock]$InstallCheckInvoker,
         [hashtable]$Choices
     )
     if (-not $Choices) { $Choices = @{ Path = ''; Error = '' } }
@@ -990,7 +962,6 @@ function Get-CheckReport {
             'apps' { Get-AppItems -Rows $rows -Facts $Facts }
             'external-skills' { Get-ExternalSkillItems -Rows $rows -Facts $Facts }
             'config-files' { Get-ConfigFileItems -Rows $rows -Facts $Facts -PcSetupDir $PcSetupDir -Invoker $LinkConfigInvoker }
-            'repo-tools' { Get-RepoToolItems -Rows $rows -Facts $Facts -Invoker $InstallCheckInvoker }
             'dev-tools' { Get-DevToolItems -Rows $rows -Facts $Facts }
         }
         foreach ($item in @($items)) {
@@ -1003,7 +974,7 @@ function Get-CheckReport {
 }
 
 function Read-Declarations {
-    # 분류 id → 선언 줄 목록. 읽지 못한 파일이 있으면 그 이름을 Missing 에 담는다.
+    # 분류 id → 선언 줄 목록. 읽지 못한 파일이나 표가 없는 절이 있으면 그 이름을 Missing 에 담는다.
     param([string]$PcSetupDir)
     $declarations = @{}
     foreach ($c in $script:CategoryOrder) {
@@ -1012,7 +983,15 @@ function Read-Declarations {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             return @{ Missing = $c.File; Rows = $null }
         }
-        $declarations[$c.Id] = Get-DeclarationRows -Lines @(Get-Content -LiteralPath $path -Encoding UTF8)
+        $rows = Get-DeclarationRows -Lines @(Get-Content -LiteralPath $path -Encoding UTF8)
+        if ($c.Section) {
+            $rows = @($rows | Where-Object { $_['_Section'] -ceq $c.Section })
+        }
+        if (@($rows).Count -eq 0) {
+            $where = if ($c.Section) { "$($c.File) 「$($c.Section)」" } else { $c.File }
+            return @{ Missing = $where; Rows = $null }
+        }
+        $declarations[$c.Id] = $rows
     }
     return @{ Missing = $null; Rows = $declarations }
 }
@@ -1034,7 +1013,7 @@ function Invoke-Main {
         return @{ Json = $null; ExitCode = 1; Error = "선언 파일을 읽지 못함: $($decl.Missing)" }
     }
 
-    # 규칙 9: 이 셸 안의 PATH 만 레지스트리 값으로 다시 만든다(레지스트리는 쓰지 않는다).
+    # 이 셸 안의 PATH 만 레지스트리 값으로 다시 만든다(레지스트리는 쓰지 않는다).
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
     if (-not $ChoicesPath) { $ChoicesPath = Get-DefaultChoicesPath }
@@ -1046,12 +1025,7 @@ function Invoke-Main {
         param($a)
         Get-FirstLine (Invoke-External -FilePath 'pwsh' -Arguments @('-NoProfile', '-File', $linkConfig, '-Source', $a.Source, '-Target', $a.Target, '-Mode', $a.Mode, '-Check') -TimeoutSec 60).Output
     }.GetNewClosure()
-    $installInvoker = {
-        param($path)
-        if (-not (Test-Path -LiteralPath $path)) { return '' }
-        Get-FirstLine (Invoke-External -FilePath 'pwsh' -Arguments @('-NoProfile', '-File', $path, '-Check') -TimeoutSec 120).Output
-    }
-    $report = Get-CheckReport -Categories $chosen -Declarations $decl.Rows -Facts $facts -PcSetupDir $PcSetupDir -LinkConfigInvoker $linkInvoker -InstallCheckInvoker $installInvoker -Choices $choices
+    $report = Get-CheckReport -Categories $chosen -Declarations $decl.Rows -Facts $facts -PcSetupDir $PcSetupDir -LinkConfigInvoker $linkInvoker -Choices $choices
     return @{ Json = ($report | ConvertTo-Json -Depth 8); ExitCode = 0; Error = $null }
 }
 
