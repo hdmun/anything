@@ -313,13 +313,26 @@ Describe 'check-all.ps1 판정' {
         @($script:invoked | Where-Object { $_ -match 'WindowsTerminal' }).Count | Should -Be 0
     }
 
-    It '승격 저장소 도구는 -Check 를 부르지 않고 승격 안에서 확인으로 둔다' {
-        $report = Get-ReportFor -Facts $script:facts -Categories 'repo-tools'
+    It '승격 저장소 도구도 -Check 를 부르고, 줄이 <Line> 이면 <Status> 다' -ForEach @(
+        @{ Line = '그대로'; Status = '그대로'; Detail = '' }
+        @{ Line = '할 일: env 파일 작성'; Status = '할 일'; Detail = 'env 파일 작성' }
+        @{ Line = '다름 (작업 경로 다름)'; Status = '다름'; Detail = '다름 (작업 경로 다름)' }
+        @{ Line = '확인 못 함: 관리자 필요'; Status = '승격 안에서 확인'; Detail = '관리자 필요' }
+        @{ Line = ''; Status = '승격 안에서 확인'; Detail = 'install.ps1 출력을 읽지 못함' }
+    ) {
+        $report = Get-ReportFor -Facts $script:facts -Categories 'repo-tools' -InstallLine $Line
         $i = Get-Item1 $report 'repo-tools/rdp-notify'
-        $i.status | Should -Be '승격 안에서 확인'
+        $i.status | Should -Be $Status
+        $i.detail | Should -Be $Detail
         $i.elevate | Should -BeTrue
-        @($script:invoked | Where-Object { $_ -match 'rdp-notify' }).Count | Should -Be 0
-        @($script:invoked | Where-Object { $_ -match 'agent-rules\\install\.ps1$' }).Count | Should -Be 1
+        @($script:invoked | Where-Object { $_ -match 'rdp-notify\\install\.ps1$' }).Count | Should -Be 1
+    }
+
+    It '일반 권한 저장소 도구의 확인 못 함은 승격 안에서 확인으로 바꾸지 않는다' {
+        $report = Get-ReportFor -Facts $script:facts -Categories 'repo-tools' -InstallLine '확인 못 함: 관리자 필요'
+        $i = Get-Item1 $report 'repo-tools/agent-rules'
+        $i.status | Should -Be '확인 못 함'
+        $i.elevate | Should -BeFalse
     }
 
     It 'install.ps1 -Check 줄을 <Line> → <Status> 로 읽는다' -ForEach @(
@@ -328,6 +341,7 @@ Describe 'check-all.ps1 판정' {
         @{ Line = '할 일: env 파일 작성'; Status = '할 일'; Detail = 'env 파일 작성'; Todo = @() }
         @{ Line = '다름 (작업) · 할 일: env 파일 작성'; Status = '다름'; Detail = '다름 (작업)'; Todo = @('env 파일 작성') }
         @{ Line = '실패: 권한'; Status = '실패'; Detail = '실패: 권한'; Todo = @() }
+        @{ Line = '확인 못 함: 관리자 필요'; Status = '확인 못 함'; Detail = '관리자 필요'; Todo = @() }
         @{ Line = ''; Status = '확인 못 함'; Detail = 'install.ps1 출력을 읽지 못함'; Todo = @() }
     ) {
         $r = ConvertFrom-InstallCheckLine -Line $Line
