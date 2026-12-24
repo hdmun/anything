@@ -48,10 +48,3 @@
 ## nano
 
 - nano 는 `~/.nanorc` 를 시작할 때 읽는다(nanorc(5) 매뉴얼). 이 파일을 쓴다는 설명은 없다. 그래서 링크로 둔다.
-
-## Codex 설정 스냅샷 (보관 전용)
-
-[config/codex/config.toml](config/codex/config.toml)은 현재 PC의 `~/.codex/config.toml`을 바이트 그대로 보관한 복사본이다. Codex 는 이 파일을 스스로 다시 쓴다(프로젝트 trust·hook trust 상태 등). 그래서 링크로 걸지 않는다. 로컬 절대 경로와 자동 생성된 프로젝트·hook trust 상태도 포함한다. 위 설치 목록에 속하지 않으며 링크·자동 설치 대상이 아니다. 인증 파일, `hooks.json`, skills는 보관하지 않는다.
-
-1. 갱신: 비밀값이 없는지 확인한 뒤 저장소 루트에서 `Copy-Item -LiteralPath "$HOME/.codex/config.toml" -Destination "pc-setup/config/codex/config.toml"`을 실행하고 diff를 확인해 커밋한다. 실행 중인 원본은 바꾸지 않는다.
-2. 복구: 필요한 Git 버전의 복사본을 꺼내 경로·trust 상태가 현재 PC에 맞는지 확인한 뒤, Codex를 종료하고 기존 원본을 백업한 다음 수동으로 복사한다.
