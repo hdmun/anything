@@ -204,7 +204,7 @@ Describe 'link-config.ps1 -Mode GitInclude' {
     BeforeEach {
         $testDriveFull = (Get-Item -LiteralPath 'TestDrive:/').FullName
         $script:caseRoot = Join-Path $testDriveFull ([guid]::NewGuid().ToString('N'))
-        $script:repoCfgDir = Join-Path $script:caseRoot 'pc-setup\config'
+        $script:repoCfgDir = Join-Path $script:caseRoot '.claude\skills\pc-setup\config'
         New-Item -Path $script:repoCfgDir -ItemType Directory -Force | Out-Null
         $script:srcFile = (New-Item -Path (Join-Path $script:repoCfgDir 'gitconfig') -ItemType File -Value "[core]`n`tautocrlf = input`n" -Force).FullName
         $script:desiredForward = $script:srcFile.Replace('\', '/')
@@ -262,6 +262,18 @@ Describe 'link-config.ps1 -Mode GitInclude' {
         [System.IO.File]::ReadAllText($script:dest, $script:utf8NoBom) | Should -Be "# top comment`n[include]`n`tpath = `"$($script:desiredForward)`"`n`n[user]`n`tname = Local`n"
 
         (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode GitInclude).Line | Should -Be '그대로'
+    }
+
+    It '옛 위치(저장소 맨 위 pc-setup)의 줄은 새 위치로 바뀌고 두 줄이 되지 않는다' {
+        $oldForward = "$($script:caseRoot.Replace('\', '/'))/pc-setup/config/gitconfig"
+        [System.IO.File]::WriteAllText($script:dest, "[include]`n`tpath = `"$oldForward`"`n[user]`n`tname = Local`n", $script:utf8NoBom)
+
+        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $script:dest -Mode GitInclude).Line | Should -Be '다름: 경로 다름'
+
+        (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode GitInclude).Line | Should -Be '바꿈: [include] 경로 고침'
+        $raw = [System.IO.File]::ReadAllText($script:dest, $script:utf8NoBom)
+        $raw | Should -Be "[include]`n`tpath = `"$($script:desiredForward)`"`n[user]`n`tname = Local`n"
+        [regex]::Matches($raw, 'config/gitconfig').Count | Should -Be 1
     }
 
     It '다른 파일을 부르는 [include] 만 있음 -> -Check 다름: 불러오는 줄 없음(안 바꿈), 실행 맨 위에 새로 넣고 기존 유지' {

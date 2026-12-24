@@ -8,7 +8,7 @@
         $decl = (Read-Declarations -PcSetupDir $PcSetupDir).Rows
         $wingetIds = @($decl['apps'] + $decl['dev-tools'] | Where-Object { $_['원천'] -eq 'winget' } | ForEach-Object { $_['원천 힌트'] })
         $msstoreIds = @($decl['apps'] + $decl['dev-tools'] | Where-Object { $_['원천'] -eq 'winget msstore' } | ForEach-Object { $_['원천 힌트'] })
-        $repo = (Resolve-Path (Join-Path $PcSetupDir '..')).Path
+        $repo = Get-RepoRoot -PcSetupDir $PcSetupDir
         $skillNames = @('alpha', 'beta')
         $installed = @(foreach ($r in @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'npx' })) {
                 foreach ($n in $skillNames) {
@@ -142,6 +142,13 @@ Describe 'check-all.ps1 선언 읽기' {
 Describe 'check-all.ps1 판정' {
     BeforeEach {
         $script:facts = New-FakeFacts -PcSetupDir $script:pcSetupDir
+    }
+
+    It '저장소 폴더는 스킬 폴더가 아니라 git 저장소의 맨 위 폴더다' {
+        $root = Get-RepoRoot -PcSetupDir $script:pcSetupDir
+        Join-Path $root '.claude' 'skills' 'pc-setup' | Should -Be $script:pcSetupDir
+        Test-Path -LiteralPath (Join-Path $root '.git') | Should -BeTrue
+        (Get-SetupFacts -Categories 'fixed' -PcSetupDir $script:pcSetupDir -Declarations @{}).RepoRoot | Should -Be $root
     }
 
     It 'ANYTHING_REPO 가 저장소 폴더와 다르면 다름이다' {

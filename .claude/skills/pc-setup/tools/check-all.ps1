@@ -347,6 +347,12 @@ function Get-PowerAcIndex {
     return [Convert]::ToInt64($hex[$hex.Count - 2], 16)
 }
 
+function Get-RepoRoot {
+    # 스킬 폴더(<저장소>/.claude/skills/pc-setup)가 든 저장소의 맨 위 폴더
+    param([Parameter(Mandatory)][string]$PcSetupDir)
+    return (Resolve-Path (Join-Path $PcSetupDir '..' '..' '..')).Path
+}
+
 function Get-SetupFacts {
     # 고른 분류에 필요한 사실만 모은다. 판정 함수는 이 사전만 읽는다.
     param(
@@ -357,7 +363,7 @@ function Get-SetupFacts {
     $need = { param([string[]]$ids) @($ids | Where-Object { $Categories -contains $_ }).Count -gt 0 }
     $f = @{}
 
-    $f.RepoRoot = (Resolve-Path (Join-Path $PcSetupDir '..')).Path
+    $f.RepoRoot = Get-RepoRoot -PcSetupDir $PcSetupDir
     $f.UserPath = Get-UserPathEntries
     $f.UserEnv = @{
         ANYTHING_REPO = [Environment]::GetEnvironmentVariable('ANYTHING_REPO', 'User')

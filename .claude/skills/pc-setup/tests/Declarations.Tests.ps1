@@ -1,6 +1,6 @@
 ﻿BeforeAll {
     $script:pcSetupDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
 
     function Get-MarkdownTables {
         # md 파일의 표를 읽는다 → @( @{ Header = [string[]]; Rows = @([string[]], ...) }, ... )
