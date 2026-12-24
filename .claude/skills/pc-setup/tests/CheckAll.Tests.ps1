@@ -93,6 +93,18 @@ Describe 'check-all.ps1 선언 읽기' {
         $rows[1]['힌트'] | Should -Be ('npm 패키지 ' + [char]96 + 'pnpm' + [char]96)
     }
 
+    It '분류마다 declarations.md 의 자기 절만 읽고, 절이 없으면 그 이름을 Missing 에 담는다' {
+        $decl = Read-Declarations -PcSetupDir $script:pcSetupDir
+        $decl.Missing | Should -BeNullOrEmpty
+        @($decl.Rows['windows-settings'])[0].Keys | Should -Contain '원하는 상태'
+        @($decl.Rows['apps'] | Where-Object { $_['_Section'] -ne '앱' }).Count | Should -Be 0
+        @($decl.Rows['config-files'])[0].Keys | Should -Contain '거는 방법'
+
+        $text = Get-Content -LiteralPath (Join-Path $script:pcSetupDir 'declarations.md') -Raw -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $TestDrive 'declarations.md') -Encoding UTF8 -Value ($text -replace '(?m)^## 외부 스킬', '## 다른 이름')
+        (Read-Declarations -PcSetupDir $TestDrive).Missing | Should -Be 'declarations.md 「외부 스킬」'
+    }
+
     It '실제 선언의 모든 줄이 항목 하나가 되고, 항목 id 가 겹치지 않는다' {
         $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir)
         $decl = (Read-Declarations -PcSetupDir $script:pcSetupDir).Rows

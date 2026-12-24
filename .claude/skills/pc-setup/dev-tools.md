@@ -1,29 +1,11 @@
-# 개발툴 (dev-tools.md)
+# 개발툴
 
-**셋업**이 기본으로 확인만 하고, 사람이 고른 것만 설치하는 **개발툴**의 **선언**이다. 진행 방법은 [SETUP.md](SETUP.md) 를 따른다. 개발툴이 아닌 앱과 기반 도구는 [apps.md](apps.md) 에 있다.
+셋업이 기본으로 확인만 하고, 사람이 고른 것만 설치하는 개발툴의 목록이다. `tools/check-all.ps1` 이 표를 읽어 확인하고 설치 명령을 만든다. 셋업하는 에이전트는 이 파일을 읽지 않아도 된다.
 
-## 기본 규칙
-
-- **확인**: 원천마다 아래 기준으로 본다. 기준을 통과하면 `그대로`다. 통과하지 못하면 사람이 고를 때만 설치하고(아래 **설치**), 고르지 않으면 `할 일: <설치 안내>` 다.
-  - winget·winget msstore: [apps.md](apps.md) 「기본 규칙」의 같은 원천 기준을 쓴다.
-  - scoop: 그 앱이 scoop 에 설치돼 있다. scoop 이 없으면 통과하지 못한다.
-  - pnpm: pnpm 전역 설치 목록에 그 패키지가 있다. pnpm 이 없으면 통과하지 못한다.
-  - go: `go env GOPATH` 의 `bin` 폴더에 그 도구의 실행 파일이 있다. Go 가 없으면 통과하지 못한다.
-  - 공식 배포: 아래 「공식 배포 확인 기준」이나 그 항목의 절에 적은 기준을 쓴다.
-- **버전**: 확인하지 않는다. 어느 버전이든 설치돼 있으면 `그대로`다.
-- **설치 안내**: 셋업이 원천별 틀에 원천 힌트와 범위를 넣어 `할 일:` 에 적을 안내를 만든다. 고르지 않은 개발툴을 사람이 나중에 설치할 때 쓴다.
-  - winget: `winget install --id <원천 힌트> -e --scope <범위>` (범위 칸이 비면 `--scope` 를 붙이지 않는다)
-  - winget msstore: `winget install --id <원천 힌트> -e --source msstore`
-  - scoop: `scoop install <원천 힌트>`
-  - pnpm: `pnpm add -g <원천 힌트>`
-  - go: `go install <원천 힌트>@latest`
-  - 공식 배포: 설치 안내 칸을 그대로 옮긴다. 방법이 바뀔 수 있어 칸에는 어디에서 찾는지만 적는다.
-  - 공식 배포가 아닌 항목의 설치 안내 칸은 주의 사항이다. 만든 명령 뒤에 덧붙여 옮긴다.
-- **설치**: 사람이 [SETUP.md](SETUP.md) 「개발툴 고르기」에서 고른 개발툴만 설치한다. 셋업은 위 원천별 틀로 만든 명령을 그대로 실행한다(`tools/check-all.ps1` 출력의 `install`). winget·winget msstore 명령 끝에는 `--accept-package-agreements --accept-source-agreements --disable-interactivity` 를 붙인다. 설치 안내 칸은 실행하지 않는다.
-  - 공식 배포 개발툴은 골라도 설치하지 않고 `할 일` 로 남긴다. [apps.md](apps.md) 의 공식 배포 앱처럼 설치 파일과 조용한 설치 방법을 선언에 고정하지 않았기 때문이다(셋업은 방법을 즉석에서 찾지 않는다).
-  - scoop 원천은 scoop 이 있을 때만 설치한다. scoop 은 선언에 없어 셋업이 설치하지 않는다. scoop 이 없으면 `할 일: scoop 을 먼저 설치한 뒤 <설치 안내>` 다.
-  - pnpm 원천은 [apps.md](apps.md) 의 pnpm 에, go 원천은 Go 에 의존한다. 앞 항목이 `실패` 면 `실패: <앞 항목> 실패` 다.
-- **승격**: 범위가 `machine` 인 winget 개발툴은 승격 항목이다(**승격 단계**에서 설치한다). 범위 칸이 빈 winget 개발툴은 일반 권한으로 설치한다.
+- 절 제목이 고르기에 쓰는 분류다. 한 줄이 개발툴 하나다.
+- 버전은 보지 않는다. 범위가 `machine` 인 winget 개발툴은 승격 항목이다.
+- 설치 안내 칸: 공식 배포 개발툴은 사람에게 보일 안내, 그 밖은 설치 명령 뒤에 덧붙일 주의 사항이다. 셋업은 이 칸을 실행하지 않는다.
+- 공식 배포 개발툴을 더하면 확인 방법을 스크립트의 `Get-DevToolResult` 에도 더한다.
 
 ## Git·버전 관리
 
@@ -71,8 +53,8 @@
 
 | 개발툴 | 원천 | 원천 힌트 | 범위 | 설치 안내 |
 |---|---|---|---|---|
-| Claude Code | 공식 배포 | Claude Code 네이티브 설치 | | Claude Code 공식 문서의 Windows 네이티브 설치. 그 뒤 PATH 는 [Claude Code](#claude-code) 절대로 맞춘다 |
-| agy | 공식 배포 | Antigravity CLI | | Antigravity 공식 문서의 CLI 설치 스크립트. 그 뒤 PATH 는 [agy](#agy) 절대로 맞춘다 |
+| Claude Code | 공식 배포 | Claude Code 네이티브 설치 | | Claude Code 공식 문서의 Windows 네이티브 설치. 그 뒤 `pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <claude 폴더> -Prepend` 로 PATH 맨 앞에 넣는다 |
+| agy | 공식 배포 | Antigravity CLI | | Antigravity 공식 문서의 CLI 설치 스크립트. PATH 가 없으면 `pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <agy 폴더>` |
 | Codex CLI | pnpm | `@openai/codex` | | |
 | Copilot CLI | winget | `GitHub.Copilot` | | |
 | Gemini CLI | pnpm | `@google/gemini-cli` | | |
@@ -94,8 +76,8 @@
 | .NET SDK 9 | winget | `Microsoft.DotNet.SDK.9` | | |
 | OpenJDK 17 | winget | `Microsoft.OpenJDK.17` | | |
 | LLVM MinGW (UCRT) | winget | `MartinStorsjo.LLVM-MinGW.UCRT` | | |
-| Node.js 23 | winget | `OpenJS.NodeJS.23` | | 꼭 필요할 때만 설치한다 (주의: [apps.md](apps.md) 의 nvm 이 Node 를 맡아 겹친다) |
-| fnm | winget | `Schniz.fnm` | | 꼭 필요할 때만 설치한다 (주의: [apps.md](apps.md) 의 nvm 과 같은 일을 하는 Node 버전 관리자라 겹친다) |
+| Node.js 23 | winget | `OpenJS.NodeJS.23` | | 꼭 필요할 때만 설치한다 (주의: 앱 nvm 이 Node 를 맡아 겹친다) |
+| fnm | winget | `Schniz.fnm` | | 꼭 필요할 때만 설치한다 (주의: 앱 nvm 과 같은 일을 하는 Node 버전 관리자라 겹친다) |
 
 ## Go 도구
 
@@ -126,37 +108,3 @@
 | SQL Server LocalDB 2019·2025 | 공식 배포 | Visual Studio 설치 프로그램의 「SQL Server Express LocalDB」 구성 요소 | | Visual Studio 설치 프로그램에서 「SQL Server Express LocalDB」 구성 요소를 고른다 |
 | ODBC Driver 17 for SQL Server | winget | `Microsoft.msodbcsql.17` | | |
 | Web Deploy | winget | `Microsoft.WebDeploy` | | |
-
-## 공식 배포 확인 기준
-
-한 줄로 끝나는 확인 기준을 모은 목록이다. 여러 줄인 항목은 아래에 절을 따로 둔다.
-
-- Bun: `bun` 명령이 있다.
-- CMake: Windows 의 설치된 프로그램 목록에 이름이 `CMake` 인 항목이 있다.
-- Ubuntu 24.04: WSL 배포판 목록에 `Ubuntu-24.04` 가 있다. WSL 이 없으면 통과하지 못한다.
-- DBeaver: Windows 의 설치된 프로그램 목록에 이름이 `DBeaver` 로 시작하는 항목이 있다.
-- SQL Server LocalDB 2019·2025: Windows 의 설치된 프로그램 목록에 이름이 `Microsoft SQL Server 2019 LocalDB` 로 시작하는 항목과 `Microsoft SQL Server 2025 LocalDB` 로 시작하는 항목이 둘 다 있다.
-- Codex CLI(pnpm 항목): 기본 규칙(pnpm 전역 설치 목록)에 더해, [apps.md](apps.md) 「pnpm」 절의 `PNPM_HOME` 기준을 통과한다.
-
-## Claude Code
-
-- 확인: `claude` 실행 파일이 있고, 그 실행 파일이 든 폴더가 사용자 PATH 의 **맨 앞**에 있다.
-- PATH 가 맨 앞이 아니면 `할 일: pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <claude 폴더> -Prepend` 다. 다른 설치 경로(npm 등)의 `claude` 보다 먼저 잡히게 하려는 것이다.
-
-## agy
-
-- 확인: `agy` 실행 파일이 있고, 그 실행 파일이 든 폴더가 사용자 PATH 에 있다.
-- 공식 설치 스크립트가 PATH 를 넣지 않는 경우가 있다. PATH 만 없으면 `할 일: pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <agy 폴더>` 다.
-
-## Unity 에디터
-
-- 확인: winget 설치 목록에 원천 힌트의 ID 가 있거나, Unity Hub 의 에디터 설치 폴더(Hub 설정의 설치 위치) 아래에 이름이 그 버전 줄(`2022.`·`6000.`)로 시작하는 폴더가 있고 그 안에 `Editor\Unity.exe` 가 있다.
-
-## WSL
-
-- 확인: WSL 패키지가 설치돼 있고, Windows 기능 `VirtualMachinePlatform` 이 켜져 있다.
-- 패키지는 있지만 기능이 아직 켜지지 않았으면(재부팅 전) `할 일: 재부팅` 이다.
-
-## Flutter
-
-- 확인: `flutter` 명령(`flutter.bat`)이 있고, 그 `bin` 폴더가 사용자 PATH 에 있다.
