@@ -96,7 +96,7 @@ Get-Content "<저장소>\rdp-notify\logs\rdp-notify-$(Get-Date -Format yyyyMM).l
 
 ## 등록 흔적
 
-셋업은 [`install.ps1`](install.ps1) 로 이 작업을 확인하고 맞춘다. 일반 창에서는 SYSTEM 작업이 보이지 않아서, `install.ps1` 은 관리자 권한으로 작업을 맞춘 뒤(이미 맞았거나 방금 등록했을 때) 일반 권한으로 읽을 수 있는 **등록 흔적**을 남긴다. `install.ps1 -Check` 는 일반 권한이면 이 흔적으로 판정한다. 그래서 작업이 맞게 등록된 PC 에서는 셋업이 UAC 를 묻지 않는다.
+[`install.ps1`](install.ps1) 은 이 작업을 확인하고 맞춘다. 셋업은 이 도구를 설치하지 않으므로 사람이 관리자 창에서 직접 실행한다(확인만 하려면 `-Check`). 일반 창에서는 SYSTEM 작업이 보이지 않아서, 관리자 권한으로 작업을 맞춘 뒤(이미 맞았거나 방금 등록했을 때) 일반 권한으로 읽을 수 있는 **등록 흔적**을 남긴다. `install.ps1 -Check` 는 일반 권한이면 이 흔적으로 판정한다.
 
 - 위치: `%LOCALAPPDATA%\rdp-notify\state.json`
 - 형식: `{"arguments":"<작업 동작의 인수>"}` (BOM 없는 UTF-8). 값은 `register.ps1 -PrintXml` 의 `Task.Actions.Exec.Arguments` 다(저장소 경로가 들어 있다).
@@ -106,9 +106,9 @@ Get-Content "<저장소>\rdp-notify\logs\rdp-notify-$(Get-Date -Format yyyyMM).l
 
 한계:
 
-- 흔적은 작업 실제 상태의 대리값이다. 작업 스케줄러에서 손으로 작업을 지우거나 끄면 흔적은 남아 있어, 셋업이 `그대로` 로 읽는다. 이때는 흔적 파일을 지우고 셋업을 다시 실행한다(승격 단계에서 실제 작업을 확인하고 맞춘다).
-- [설치](#설치-약-5분) 4번처럼 `register.ps1` 을 직접 실행하면 흔적이 생기지 않는다. 흔적이 생기기 전에 등록한 PC 도 흔적이 없다. 이런 PC 는 다음 셋업에서 한 번 승격 단계로 확인하고(이때 흔적이 생긴다), 그 다음 셋업부터 UAC 를 묻지 않는다.
-- UAC 창에서 다른 관리자 계정으로 승인하면 흔적이 그 계정의 `%LOCALAPPDATA%` 에 생긴다. 셋업을 돌린 계정에서는 흔적이 보이지 않아 셋업마다 UAC 를 1회 묻는다.
+- 흔적은 작업 실제 상태의 대리값이다. 작업 스케줄러에서 손으로 작업을 지우거나 끄면 흔적은 남아 있어, 일반 권한 `-Check` 가 `그대로` 를 낸다. 이때는 관리자 창에서 `install.ps1` 을 다시 실행한다(실제 작업을 확인하고 맞춘다).
+- [설치](#설치-약-5분) 4번처럼 `register.ps1` 을 직접 실행하면 흔적이 생기지 않는다. 관리자 창에서 `install.ps1` 을 한 번 실행하면 흔적이 생긴다.
+- UAC 창에서 다른 관리자 계정으로 승인하면 흔적이 그 계정의 `%LOCALAPPDATA%` 에 생긴다. 원래 계정의 일반 권한 `-Check` 는 흔적을 보지 못해 `확인 못 함` 을 낸다.
 
 ## 제거
 
@@ -119,7 +119,7 @@ cd "<저장소>\rdp-notify"
 .\register.ps1 -Unregister
 ```
 
-`register.ps1 -Unregister` 는 [등록 흔적](#등록-흔적)을 지우지 않는다. 셋업을 쓰던 PC 면 흔적도 지운다(일반 창에서도 된다):
+`register.ps1 -Unregister` 는 [등록 흔적](#등록-흔적)을 지우지 않는다. `install.ps1` 을 쓰던 PC 면 흔적도 지운다(일반 창에서도 된다):
 
 ```powershell
 Remove-Item "$env:LOCALAPPDATA\rdp-notify" -Recurse
@@ -131,6 +131,6 @@ Remove-Item "$env:LOCALAPPDATA\rdp-notify" -Recurse
 |---|---|
 | `rdp-notify.ps1` | 이벤트 레코드 하나를 읽어 RDP 접속인지 판정하고 접속 알림을 보낸다 |
 | `register.ps1` | 작업 `RdpNotify`를 등록·교체·제거한다. `-PrintXml`이면 작업 XML만 출력한다 |
-| `install.ps1` | 셋업이 부른다. 작업을 확인(`-Check`)하고 맞추며, 맞춘 뒤 [등록 흔적](#등록-흔적)을 남긴다 |
+| `install.ps1` | 작업을 확인(`-Check`)하고 맞추며, 맞춘 뒤 [등록 흔적](#등록-흔적)을 남긴다 |
 | `rdp-notify.env.example` | 웹훅 URL 설정 견본 |
 | `rdp-notify.env` | 실제 웹훅 URL (gitignore, 커밋하지 않는다) |

@@ -1,8 +1,8 @@
 ﻿# 선언 표를 읽어 분류별 확인 결과를 JSON 으로 내는 읽기 전용 스크립트.
 # 사용: pwsh -NoProfile -File tools/check-all.ps1 [-Category <분류 id>[,<분류 id>...]] [-ChoicesPath <선택 파일>]
-#   분류 id: fixed, windows-settings, apps, external-skills, config-files, repo-tools, dev-tools (빼면 전부)
+#   분류 id: fixed, windows-settings, apps, external-skills, config-files, dev-tools (빼면 전부)
 #   -ChoicesPath: PC 로컬 선택 파일 경로. 빼면 ~/.config/pc-setup/choices.json. 항목마다 그 선택을 choice 로 붙인다.
-# PC 상태를 바꾸지 않는다. 설정 파일·저장소 도구(승격 도구 포함)는 일반 권한 -Check 로만 부른다.
+# PC 상태를 바꾸지 않는다. 설정 파일은 link-config.ps1 -Check 로만 부른다.
 # 표준 출력에 JSON 하나를 쓴다. 형식은 SETUP.md 「check-all.ps1 출력」에 있다.
 # 모르는 분류를 받거나 선언 파일을 읽지 못하면 표준 오류에 까닭을 쓰고 종료 코드 1, 그 밖에는 0 이다.
 param(
@@ -16,7 +16,6 @@ $script:CategoryOrder = @(
     [ordered]@{ Id = 'apps'; Name = '앱'; File = 'apps.md' }
     [ordered]@{ Id = 'external-skills'; Name = '외부 스킬'; File = 'external-skills.md' }
     [ordered]@{ Id = 'config-files'; Name = '설정 파일'; File = 'config-files.md' }
-    [ordered]@{ Id = 'repo-tools'; Name = '저장소 도구'; File = 'repo-tools.md' }
     [ordered]@{ Id = 'dev-tools'; Name = '개발툴'; File = 'dev-tools.md' }
 )
 
@@ -736,44 +735,6 @@ function Get-ConfigFileItems {
     return , @($items)
 }
 
-function ConvertFrom-InstallCheckLine {
-    # install.ps1 -Check 출력 한 줄 → @{ Status; Detail; Todo }
-    param([AllowEmptyString()][AllowNull()][string]$Line)
-    if ($null -eq $Line) { $Line = '' }
-    $todo = @()
-    $main = $Line
-    $sep = ' · 할 일:'
-    $idx = $Line.IndexOf($sep)
-    if ($idx -ge 0) {
-        $todo += $Line.Substring($idx + $sep.Length).Trim()
-        $main = $Line.Substring(0, $idx)
-    }
-    if ($main -eq '그대로') { return @{ Status = '그대로'; Detail = ''; Todo = $todo } }
-    if ($main.StartsWith('할 일:')) { return @{ Status = '할 일'; Detail = $main.Substring('할 일:'.Length).Trim(); Todo = $todo } }
-    if ($main -match '^다름\b') { return @{ Status = '다름'; Detail = $main; Todo = $todo } }
-    if ($main -match '^실패\b') { return @{ Status = '실패'; Detail = $main; Todo = $todo } }
-    if ($main.StartsWith('확인 못 함:')) { return @{ Status = '확인 못 함'; Detail = $main.Substring('확인 못 함:'.Length).Trim(); Todo = $todo } }
-    return @{ Status = '확인 못 함'; Detail = 'install.ps1 출력을 읽지 못함'; Todo = $todo }
-}
-
-function Get-RepoToolItems {
-    # Invoker: <install.ps1 경로> → -Check 출력 한 줄. 테스트에서 바꿔 끼운다.
-    param([object[]]$Rows, [hashtable]$Facts, [scriptblock]$Invoker)
-    $items = foreach ($row in $Rows) {
-        $name = $row['도구']
-        $elevate = Test-ElevateCell $row['승격']
-        $install = Join-Path $Facts.RepoRoot (Join-Path ($row['저장소 위치'].Replace('/', '\')) 'install.ps1')
-        $parsed = ConvertFrom-InstallCheckLine -Line ([string](& $Invoker $install))
-        $status = $parsed.Status
-        if ($elevate -and $status -eq '확인 못 함') {
-            # 승격 도구를 일반 권한으로 확인하지 못했다(예: rdp-notify 등록 흔적 없음). 승격 단계 안에서 확인하고 맞춘다.
-            $status = '승격 안에서 확인'
-        }
-        New-CheckItem -CategoryId 'repo-tools' -Name $name -Status $status -Detail $parsed.Detail -Elevate $elevate -Todo $parsed.Todo
-    }
-    return , @($items)
-}
-
 function Get-DevToolGuide {
     # 설치 안내: 원천별 틀에 원천 힌트·범위를 넣고 설치 안내 칸을 덧붙인다. 공식 배포는 칸을 그대로 쓴다.
     param([string]$Source, [string]$Hint, [string]$Scope, [string]$Note)
@@ -896,7 +857,7 @@ function Get-DevToolItems {
 
 # 선택 종류 → 그 선택을 둘 수 있는 분류. skip 은 고정 항목만 빼고 모두.
 $script:ChoiceKinds = [ordered]@{
-    skip    = @('windows-settings', 'apps', 'external-skills', 'config-files', 'repo-tools', 'dev-tools')
+    skip    = @('windows-settings', 'apps', 'external-skills', 'config-files', 'dev-tools')
     keep    = @('apps')
     install = @('dev-tools')
 }
@@ -982,7 +943,6 @@ function Get-CheckReport {
         [hashtable]$Facts,
         [string]$PcSetupDir,
         [scriptblock]$LinkConfigInvoker,
-        [scriptblock]$InstallCheckInvoker,
         [hashtable]$Choices
     )
     if (-not $Choices) { $Choices = @{ Path = ''; Error = '' } }
@@ -996,7 +956,6 @@ function Get-CheckReport {
             'apps' { Get-AppItems -Rows $rows -Facts $Facts }
             'external-skills' { Get-ExternalSkillItems -Rows $rows -Facts $Facts }
             'config-files' { Get-ConfigFileItems -Rows $rows -Facts $Facts -PcSetupDir $PcSetupDir -Invoker $LinkConfigInvoker }
-            'repo-tools' { Get-RepoToolItems -Rows $rows -Facts $Facts -Invoker $InstallCheckInvoker }
             'dev-tools' { Get-DevToolItems -Rows $rows -Facts $Facts }
         }
         foreach ($item in @($items)) {
@@ -1052,12 +1011,7 @@ function Invoke-Main {
         param($a)
         Get-FirstLine (Invoke-External -FilePath 'pwsh' -Arguments @('-NoProfile', '-File', $linkConfig, '-Source', $a.Source, '-Target', $a.Target, '-Mode', $a.Mode, '-Check') -TimeoutSec 60).Output
     }.GetNewClosure()
-    $installInvoker = {
-        param($path)
-        if (-not (Test-Path -LiteralPath $path)) { return '' }
-        Get-FirstLine (Invoke-External -FilePath 'pwsh' -Arguments @('-NoProfile', '-File', $path, '-Check') -TimeoutSec 120).Output
-    }
-    $report = Get-CheckReport -Categories $chosen -Declarations $decl.Rows -Facts $facts -PcSetupDir $PcSetupDir -LinkConfigInvoker $linkInvoker -InstallCheckInvoker $installInvoker -Choices $choices
+    $report = Get-CheckReport -Categories $chosen -Declarations $decl.Rows -Facts $facts -PcSetupDir $PcSetupDir -LinkConfigInvoker $linkInvoker -Choices $choices
     return @{ Json = ($report | ConvertTo-Json -Depth 8); ExitCode = 0; Error = $null }
 }
 

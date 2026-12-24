@@ -53,14 +53,13 @@
 
     function Get-ReportFor {
         # 가짜 사실과 가짜 실행기로 보고서를 만든다. -Check 를 부른 인자는 $script:invoked 에 쌓인다.
-        param([hashtable]$Facts, [string[]]$Categories, [string]$LinkLine = '그대로', [string]$InstallLine = '그대로', [hashtable]$Choices)
+        param([hashtable]$Facts, [string[]]$Categories, [string]$LinkLine = '그대로', [hashtable]$Choices)
         $script:invoked = [System.Collections.Generic.List[string]]::new()
         $log = $script:invoked
         $decl = (Read-Declarations -PcSetupDir $script:pcSetupDir).Rows
         $link = { param($a) $log.Add("link:$($a.Target)"); $LinkLine }.GetNewClosure()
-        $install = { param($p) $log.Add("install:$p"); $InstallLine }.GetNewClosure()
         if (-not $Categories) { $Categories = @($script:CategoryOrder | ForEach-Object { $_.Id }) }
-        return Get-CheckReport -Categories $Categories -Declarations $decl -Facts $Facts -PcSetupDir $script:pcSetupDir -LinkConfigInvoker $link -InstallCheckInvoker $install -Choices $Choices
+        return Get-CheckReport -Categories $Categories -Declarations $decl -Facts $Facts -PcSetupDir $script:pcSetupDir -LinkConfigInvoker $link -Choices $Choices
     }
 
     function Get-Item1 {
@@ -105,14 +104,14 @@ Describe 'check-all.ps1 선언 읽기' {
         @($ids | Sort-Object -Unique).Count | Should -Be $ids.Count
     }
 
-    It '분류 순서는 고정 → Windows 설정 → 앱 → 외부 스킬 → 설정 파일 → 저장소 도구 → 개발툴 이다' {
+    It '분류 순서는 고정 → Windows 설정 → 앱 → 외부 스킬 → 설정 파일 → 개발툴 이다' {
         $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir)
-        @($report.categories | ForEach-Object { $_.id }) | Should -Be @('fixed', 'windows-settings', 'apps', 'external-skills', 'config-files', 'repo-tools', 'dev-tools')
+        @($report.categories | ForEach-Object { $_.id }) | Should -Be @('fixed', 'windows-settings', 'apps', 'external-skills', 'config-files', 'dev-tools')
     }
 
     It '모든 항목이 정해진 상태 말 가운데 하나이고, 기준을 통과한 PC 에는 수동 확인 항목이 없다' {
         $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir)
-        $allowed = @('그대로', '다름', '할 일', '확인 못 함', '실패', '승격 안에서 확인', '수동 확인')
+        $allowed = @('그대로', '다름', '할 일', '확인 못 함', '실패', '수동 확인')
         foreach ($i in @($report.categories | ForEach-Object { $_.items })) {
             $allowed | Should -Contain $i.status
             $i.status | Should -Not -Be '수동 확인'
@@ -320,43 +319,6 @@ Describe 'check-all.ps1 판정' {
         @($script:invoked | Where-Object { $_ -match 'WindowsTerminal' }).Count | Should -Be 0
     }
 
-    It '승격 저장소 도구도 -Check 를 부르고, 줄이 <Line> 이면 <Status> 다' -ForEach @(
-        @{ Line = '그대로'; Status = '그대로'; Detail = '' }
-        @{ Line = '할 일: env 파일 작성'; Status = '할 일'; Detail = 'env 파일 작성' }
-        @{ Line = '다름 (작업 경로 다름)'; Status = '다름'; Detail = '다름 (작업 경로 다름)' }
-        @{ Line = '확인 못 함: 관리자 필요'; Status = '승격 안에서 확인'; Detail = '관리자 필요' }
-        @{ Line = ''; Status = '승격 안에서 확인'; Detail = 'install.ps1 출력을 읽지 못함' }
-    ) {
-        $report = Get-ReportFor -Facts $script:facts -Categories 'repo-tools' -InstallLine $Line
-        $i = Get-Item1 $report 'repo-tools/rdp-notify'
-        $i.status | Should -Be $Status
-        $i.detail | Should -Be $Detail
-        $i.elevate | Should -BeTrue
-        @($script:invoked | Where-Object { $_ -match 'rdp-notify\\install\.ps1$' }).Count | Should -Be 1
-    }
-
-    It '일반 권한 저장소 도구의 확인 못 함은 승격 안에서 확인으로 바꾸지 않는다' {
-        $report = Get-ReportFor -Facts $script:facts -Categories 'repo-tools' -InstallLine '확인 못 함: 관리자 필요'
-        $i = Get-Item1 $report 'repo-tools/agent-rules'
-        $i.status | Should -Be '확인 못 함'
-        $i.elevate | Should -BeFalse
-    }
-
-    It 'install.ps1 -Check 줄을 <Line> → <Status> 로 읽는다' -ForEach @(
-        @{ Line = '그대로'; Status = '그대로'; Detail = ''; Todo = @() }
-        @{ Line = '다름 (~/.codex/statusline/statusline.py)'; Status = '다름'; Detail = '다름 (~/.codex/statusline/statusline.py)'; Todo = @() }
-        @{ Line = '할 일: env 파일 작성'; Status = '할 일'; Detail = 'env 파일 작성'; Todo = @() }
-        @{ Line = '다름 (작업) · 할 일: env 파일 작성'; Status = '다름'; Detail = '다름 (작업)'; Todo = @('env 파일 작성') }
-        @{ Line = '실패: 권한'; Status = '실패'; Detail = '실패: 권한'; Todo = @() }
-        @{ Line = '확인 못 함: 관리자 필요'; Status = '확인 못 함'; Detail = '관리자 필요'; Todo = @() }
-        @{ Line = ''; Status = '확인 못 함'; Detail = 'install.ps1 출력을 읽지 못함'; Todo = @() }
-    ) {
-        $r = ConvertFrom-InstallCheckLine -Line $Line
-        $r.Status | Should -Be $Status
-        $r.Detail | Should -Be $Detail
-        @($r.Todo).Count | Should -Be @($Todo).Count
-    }
-
     It '없는 개발툴은 원천별 틀로 만든 설치 안내를 단 할 일이다' -ForEach @(
         @{ Source = 'winget'; Hint = 'Fork.Fork'; Scope = 'user'; Note = ''; Guide = 'winget install --id Fork.Fork -e --scope user' }
         @{ Source = 'winget'; Hint = 'Paseo.Paseo'; Scope = ''; Note = ''; Guide = 'winget install --id Paseo.Paseo -e' }
@@ -546,6 +508,13 @@ Describe 'check-all.ps1 PC 로컬 선택 파일' {
         (Get-Item1 $report 'apps/Discord').choice | Should -Be 'skip'
         (Get-Item1 $report 'dev-tools/Fork').choice | Should -Be ''
         (Get-Item1 $report 'fixed/ANYTHING_REPO').choice | Should -Be ''
+    }
+
+    It '없앤 분류(저장소 도구)의 id 는 ignored 에 알리고 쓰지 않는다' {
+        $choices = @{ Path = ''; Error = ''; skip = @('repo-tools/rdp-notify') }
+        $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir) -Choices $choices
+        $report.choices.error | Should -Be ''
+        $report.choices.ignored | Should -Be @('skip: repo-tools/rdp-notify')
     }
 
     It '-Category 로 고른 분류 밖의 선택도 ignored 에 넣지 않는다' {
