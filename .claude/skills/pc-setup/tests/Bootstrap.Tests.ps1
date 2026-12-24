@@ -9,7 +9,7 @@
     foreach ($fn in $funcAsts) {
         . ([scriptblock]::Create($fn.Extent.Text))
     }
-    $script:Prompt = 'SETUP.md 를 읽고 셋업해'
+    $script:Prompt = 'pc-setup 스킬로 셋업해'
 }
 
 Describe 'bootstrap.ps1 5.1 호환 및 금지 항목 검사' {
@@ -89,8 +89,8 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
 
         $script:newRepoWithSetup = {
             param([string]$Path)
-            New-Item -Path (Join-Path $Path 'pc-setup') -ItemType Directory -Force | Out-Null
-            Set-Content -Path (Join-Path $Path 'pc-setup\SETUP.md') -Value '# dummy'
+            New-Item -Path (Join-Path $Path '.claude\skills\pc-setup') -ItemType Directory -Force | Out-Null
+            Set-Content -Path (Join-Path $Path '.claude\skills\pc-setup\SKILL.md') -Value '# dummy'
         }
         $script:guidanceLines = {
             @($script:lines | Where-Object { $_ -like 'cd *' -or $_ -like "*$script:Prompt*" })
@@ -123,7 +123,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         Should -Invoke Install-AgentCli -Times 0 -Exactly
         Should -Invoke Invoke-Git -Times 0 -Exactly
         Should -Invoke Update-SessionPath -Times 0 -Exactly
-        $script:lines[-2] | Should -Be "cd $script:defaultRepo\pc-setup"
+        $script:lines[-2] | Should -Be "cd $script:defaultRepo"
         $script:lines[-1] | Should -Be "claude --dangerously-skip-permissions `"$script:Prompt`""
         (& $script:guidanceLines).Count | Should -Be 2
     }
@@ -304,7 +304,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $script:lines[-1] | Should -Be "& `"C:\Users\my name\.local\bin\claude.exe`" --dangerously-skip-permissions `"$script:Prompt`""
     }
 
-    It 'ANYTHING_REPO 가 있고 SETUP.md 있음 -> 그 경로, clone 그대로, Invoke-Git 안 불림' {
+    It 'ANYTHING_REPO 가 있고 셋업 스킬 있음 -> 그 경로, clone 그대로, Invoke-Git 안 불림' {
         $envRepo = Join-Path $script:testCaseDir 'custom-repo'
         & $script:newRepoWithSetup $envRepo
         Mock Get-AnythingRepo { return $envRepo }
@@ -313,7 +313,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $ret = Invoke-Bootstrap
         $ret | Should -Be 0
         $script:lines | Should -Contain '[부트스트랩] clone: 그대로'
-        $script:lines[-2] | Should -Be "cd $envRepo\pc-setup"
+        $script:lines[-2] | Should -Be "cd $envRepo"
     }
 
     It 'ANYTHING_REPO 가 있고 그 경로가 없음 -> 그 경로로 clone' {
@@ -325,7 +325,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $ret = Invoke-Bootstrap
         $ret | Should -Be 0
         $script:gitArgs[-1] | Should -Be $envRepo
-        $script:lines[-2] | Should -Be "cd $envRepo\pc-setup"
+        $script:lines[-2] | Should -Be "cd $envRepo"
     }
 
     It '저장소 경로에 공백이 있음 -> cd 줄이 경로를 따옴표로 감싼다' {
@@ -335,7 +335,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
 
         $ret = Invoke-Bootstrap
         $ret | Should -Be 0
-        $script:lines[-2] | Should -Be "cd `"$spaceRepo\pc-setup`""
+        $script:lines[-2] | Should -Be "cd `"$spaceRepo`""
     }
 
     It '-Branch feat -Source C:\x.bundle -> git clone -b feat C:\x.bundle 경로' {
@@ -481,7 +481,7 @@ Describe 'Invoke-Bootstrap 에러 처리 (실패하면 뒤 단계 없음, 1, 안
     }
 
     Context 'clone 단계' {
-        It '저장소 경로가 있지만 pc-setup\SETUP.md 없음 -> 실패: 경로 에 셋업이 없다' {
+        It '저장소 경로가 있지만 셋업 스킬 없음 -> 실패: 경로 에 셋업이 없다' {
             New-Item -Path $script:defaultRepo -ItemType Directory -Force | Out-Null
 
             & $script:assertStopped (Invoke-Bootstrap)
