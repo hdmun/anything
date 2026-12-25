@@ -22,15 +22,15 @@ Describe 'set-choice.ps1' {
     }
 
     It '쉼표로 나눈 id 를 파일 순서대로 더한다' {
-        (Invoke-Set -Choice install -Id 'dev-tools/VS Code, dev-tools/lazygit').ExitCode | Should -Be 0
-        (Read-Choices -Path $script:file).install | Should -Be @('dev-tools/VS Code', 'dev-tools/lazygit')
+        (Invoke-Set -Choice install -Id 'dev-tools/Orca, dev-tools/Gitleaks').ExitCode | Should -Be 0
+        (Read-Choices -Path $script:file).install | Should -Be @('dev-tools/Orca', 'dev-tools/Gitleaks')
     }
 
     It '다른 목록에 있던 id 는 옮긴다(한 id 는 목록 하나에만 든다)' {
-        Invoke-Set -Choice install -Id 'dev-tools/lazygit' | Out-Null
-        Invoke-Set -Choice skip -Id 'dev-tools/lazygit' | Out-Null
+        Invoke-Set -Choice install -Id 'dev-tools/Gitleaks' | Out-Null
+        Invoke-Set -Choice skip -Id 'dev-tools/Gitleaks' | Out-Null
         $c = Read-Choices -Path $script:file
-        $c.skip | Should -Be @('dev-tools/lazygit')
+        $c.skip | Should -Be @('dev-tools/Gitleaks')
         @($c.install).Count | Should -Be 0
     }
 
@@ -51,7 +51,7 @@ Describe 'set-choice.ps1' {
     It '<Choice> <Id> 는 실패하고 파일을 만들지 않는다' -ForEach @(
         @{ Choice = 'skip'; Id = 'apps/없는 앱'; Pattern = '선언에 없는 id' }
         @{ Choice = 'skip'; Id = 'fixed/ANYTHING_REPO'; Pattern = '분류에만 둔다' }
-        @{ Choice = 'keep'; Id = 'dev-tools/Fork'; Pattern = '분류에만 둔다' }
+        @{ Choice = 'keep'; Id = 'dev-tools/Gitleaks'; Pattern = '분류에만 둔다' }
         @{ Choice = 'install'; Id = 'apps/nvm'; Pattern = '분류에만 둔다' }
         @{ Choice = 'bogus'; Id = 'apps/nvm'; Pattern = '모르는 선택' }
         @{ Choice = 'skip'; Id = ''; Pattern = 'Id 가 없다' }

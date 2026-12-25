@@ -7,7 +7,7 @@
         param([string]$PcSetupDir)
         $decl = (Read-Declarations -PcSetupDir $PcSetupDir).Rows
         $wingetIds = @($decl['apps'] + $decl['dev-tools'] | Where-Object { $_['원천'] -eq 'winget' } | ForEach-Object { $_['원천 힌트'] })
-        $msstoreIds = @($decl['apps'] + $decl['dev-tools'] | Where-Object { $_['원천'] -eq 'winget msstore' } | ForEach-Object { $_['원천 힌트'] })
+        $msstoreIds = @($decl['apps'] | Where-Object { $_['원천'] -eq 'winget msstore' } | ForEach-Object { $_['원천 힌트'] })
         $repo = Get-RepoRoot -PcSetupDir $PcSetupDir
         $skillNames = @('alpha', 'beta')
         $installed = @(foreach ($r in @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'npx' })) {
@@ -20,17 +20,17 @@
             $repos[$r['저장소']] = @{ Ok = $true; Reason = ''; Names = $skillNames }
         }
         $plugins = @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'Claude 플러그인' } | ForEach-Object { @{ Id = $_['플러그인']; Scope = 'user'; Repository = '' } })
-        $userPath = @('C:\claude\bin', 'C:\pnpm', 'C:\agy', 'C:\flutter\bin')
+        $userPath = @('C:\claude\bin', 'C:\agy')
         return @{
             RepoRoot                = $repo
             UserPath                = $userPath
-            UserEnv                 = @{ ANYTHING_REPO = $repo; PNPM_HOME = 'C:\pnpm' }
-            Commands                = @{ nvm = 'C:\nvm\nvm.exe'; node = 'C:\node\node.exe'; pnpm = 'C:\pnpm\pnpm.exe'; npx = 'C:\node\npx.cmd'; go = 'C:\go\go.exe'; bun = 'C:\bun\bun.exe'; claude = 'C:\claude\bin\claude.exe'; agy = 'C:\agy\agy.exe'; flutter = 'C:\flutter\bin\flutter.bat' }
+            UserEnv                 = @{ ANYTHING_REPO = $repo }
+            Commands                = @{ nvm = 'C:\nvm\nvm.exe'; node = 'C:\node\node.exe'; npx = 'C:\node\npx.cmd'; claude = 'C:\claude\bin\claude.exe'; agy = 'C:\agy\agy.exe'; codex = 'C:\codex\codex.exe' }
             Registry                = @{ ExecutionPolicy = 'RemoteSigned'; DeveloperMode = 1; LongPaths = 1; DenyTSConnections = 0; RdpUserAuth = 1; HibernateEnabled = 0; HideFileExt = 0; Hidden = 1; SearchboxTaskbarMode = 1 }
             Power                   = @{ StandbyAc = 0; VideoAc = 900 }
             RdpFirewallEnabled      = @('True', 'True', 'True')
             Winget                  = @{ Ok = $true; Winget = $wingetIds; Msstore = $msstoreIds }
-            Programs                = @('Google Chrome', 'RaiDrive Mount', 'CMake', 'DBeaver 25.0', 'Microsoft SQL Server 2019 LocalDB ', 'Microsoft SQL Server 2025 LocalDB ')
+            Programs                = @('Google Chrome', 'RaiDrive Mount')
             Fonts                   = @(@{ Name = 'D2Coding & D2Coding ligature (TrueType)'; Exists = $true })
             NvmVersion              = '2.0.1'
             NodeVersion             = 'v26.1.0'
@@ -40,12 +40,6 @@
             PesterCurrentUserVersions = @('6.0.0')
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
-            PnpmGlobal              = @($decl['dev-tools'] | Where-Object { $_['원천'] -eq 'pnpm' } | ForEach-Object { $_['원천 힌트'] })
-            GoBin                   = ''
-            WslPackage              = $true
-            VirtualMachinePlatform  = $true
-            WslDistros              = @('Ubuntu-24.04')
-            UnityEditors            = @()
         }
     }
 
@@ -311,106 +305,63 @@ Describe 'check-all.ps1 판정' {
         $items[0].detail | Should -Be '모르는 거는 방법: 복사'
     }
 
-    It '없는 개발툴은 원천별 틀로 만든 설치 안내를 단 할 일이다' -ForEach @(
-        @{ Source = 'winget'; Hint = 'Fork.Fork'; Scope = 'user'; Note = ''; Guide = 'winget install --id Fork.Fork -e --scope user' }
-        @{ Source = 'winget'; Hint = 'Paseo.Paseo'; Scope = ''; Note = ''; Guide = 'winget install --id Paseo.Paseo -e' }
-        @{ Source = 'winget msstore'; Hint = 'XP8CBJ40XLBWKX'; Scope = ''; Note = ''; Guide = 'winget install --id XP8CBJ40XLBWKX -e --source msstore' }
-        @{ Source = 'pnpm'; Hint = 'opencode-ai'; Scope = ''; Note = ''; Guide = 'pnpm add -g opencode-ai' }
-        @{ Source = 'go'; Hint = 'golang.org/x/tools/gopls'; Scope = ''; Note = ''; Guide = 'go install golang.org/x/tools/gopls@latest' }
-        @{ Source = 'winget'; Hint = 'Unity.Unity.2022'; Scope = ''; Note = 'Unity Hub 에서 설치해도 된다'; Guide = 'winget install --id Unity.Unity.2022 -e (Unity Hub 에서 설치해도 된다)' }
-        @{ Source = '공식 배포'; Hint = 'x'; Scope = ''; Note = '공식 문서를 본다'; Guide = '공식 문서를 본다' }
-    ) {
-        Get-DevToolGuide -Source $Source -Hint $Hint -Scope $Scope -Note $Note | Should -Be $Guide
-    }
-
-    It '개발툴 항목은 절 제목을 group 으로, 원천·힌트·범위를 함께 낸다' {
-        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -ne 'Fork.Fork' })
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Fork'
-        $i.status | Should -Be '할 일'
-        $i.detail | Should -Be 'winget install --id Fork.Fork -e --scope user'
-        $i.group | Should -Be 'Git·버전 관리'
-        $i.scope | Should -Be 'user'
-    }
-
-    It '없는 개발툴에 고르면 실행할 설치 명령을 install 로 낸다' -ForEach @(
-        @{ Source = 'winget'; Hint = 'JesseDuffield.lazygit'; Scope = 'user'; Install = 'winget install --id JesseDuffield.lazygit -e --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity' }
-        @{ Source = 'winget'; Hint = 'Unity.Unity.2022'; Scope = ''; Install = 'winget install --id Unity.Unity.2022 -e --accept-package-agreements --accept-source-agreements --disable-interactivity' }
-        @{ Source = 'winget msstore'; Hint = 'XP8CBJ40XLBWKX'; Scope = ''; Install = 'winget install --id XP8CBJ40XLBWKX -e --source msstore --accept-package-agreements --accept-source-agreements --disable-interactivity' }
-        @{ Source = 'pnpm'; Hint = 'opencode-ai'; Scope = ''; Install = 'pnpm add -g opencode-ai' }
-        @{ Source = 'go'; Hint = 'golang.org/x/tools/gopls'; Scope = ''; Install = 'go install golang.org/x/tools/gopls@latest' }
-        @{ Source = '공식 배포'; Hint = 'Bun 공식 설치 스크립트'; Scope = ''; Install = '' }
-    ) {
-        Get-DevToolInstall -Source $Source -Hint $Hint -Scope $Scope | Should -BeExactly $Install
-    }
-
-    It 'VS Code·lazygit 이 없으면 둘 다 할 일이고, 설치 명령이 있으며 승격 항목이 아니다' {
-        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -notin @('Microsoft.VisualStudioCode', 'JesseDuffield.lazygit') })
-        $script:facts.GoBin = $TestDrive
-        foreach ($exe in @('gopls', 'staticcheck', 'buf', 'protoc-gen-go', 'protoc-gen-go-grpc')) {
-            Set-Content -LiteralPath (Join-Path $TestDrive "$exe.exe") -Value '' -Encoding UTF8
-        }
+    It '없는 winget 개발툴은 설치 안내와 고르면 실행할 설치 명령을 단 할 일이다' {
+        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -notin @('Gitleaks.Gitleaks', 'GitHub.cli') })
         $report = Get-ReportFor -Facts $script:facts -Categories 'dev-tools'
-        foreach ($id in @('dev-tools/VS Code', 'dev-tools/lazygit')) {
-            $i = Get-Item1 $report $id
-            $i.status | Should -Be '할 일'
-            $i.install | Should -Match '^winget install --id \S+ -e --scope user '
-            $i.elevate | Should -BeFalse
-        }
+        $i = Get-Item1 $report 'dev-tools/Gitleaks'
+        $i.status | Should -Be '할 일'
+        $i.detail | Should -BeExactly 'winget install --id Gitleaks.Gitleaks -e --scope user'
+        $i.install | Should -BeExactly 'winget install --id Gitleaks.Gitleaks -e --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity'
+        $i.group | Should -Be 'GitHub'
+        $i.scope | Should -Be 'user'
+        $i.elevate | Should -BeFalse
+        (Get-Item1 $report 'dev-tools/GitHub CLI').elevate | Should -BeTrue
         @($report.categories[0].items | Where-Object { $_.status -ne '그대로' }).Count | Should -Be 2
     }
 
-    It 'machine 범위 winget 개발툴은 승격 항목이다' {
-        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -ne 'Notepad++.Notepad++' })
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Notepad++'
-        $i.status | Should -Be '할 일'
-        $i.elevate | Should -BeTrue
-        $i.install | Should -Match '--scope machine'
+    It 'winget 목록을 읽지 못하면 winget 개발툴은 확인 못 함이다' {
+        $script:facts.Winget = @{ Ok = $false; Winget = @(); Msstore = @() }
+        (Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Orca').status | Should -Be '확인 못 함'
     }
 
-    It '공식 배포 개발툴은 없어도 설치 명령이 비어 있다 (셋업이 설치하지 않는다)' {
-        $script:facts.Commands.bun = $null
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Bun'
+    It '공식 배포 <Name> 은 명령이 없으면 설치 안내만 있고 설치 명령은 비어 있다 (셋업이 설치하지 않는다)' -ForEach @(
+        @{ Name = 'Claude Code'; Command = 'claude' }
+        @{ Name = 'agy'; Command = 'agy' }
+        @{ Name = 'Codex CLI'; Command = 'codex' }
+    ) {
+        $script:facts.Commands[$Command] = $null
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') "dev-tools/$Name"
         $i.status | Should -Be '할 일'
         $i.install | Should -BeExactly ''
-        $i.detail | Should -Match 'Bun 공식 문서'
+        $i.detail | Should -Match '공식 문서'
+    }
+
+    It '모르는 개발툴은 수동 확인이다' -ForEach @(
+        @{ Source = 'scoop' }
+        @{ Source = '공식 배포' }
+    ) {
+        $row = [ordered]@{ '개발툴' = '새 도구'; '원천' = $Source; '원천 힌트' = 'x'; '범위' = ''; '설치 안내' = '' }
+        (Get-DevToolResult -Row $row -Facts $script:facts)[0] | Should -Be '수동 확인'
     }
 
     It '설치된 개발툴은 설치 명령이 비어 있다' {
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Fork'
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Orca'
         $i.status | Should -Be '그대로'
         $i.install | Should -BeExactly ''
     }
 
-    It 'Unity 에디터는 winget 에 없어도 Hub 설치 폴더에 그 버전 줄 폴더가 있으면 그대로다' {
-        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -ne 'Unity.Unity.2022' })
-        $script:facts.UnityEditors = @('2022.3.10f1')
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Unity 2022 에디터'
-        $i.status | Should -Be '그대로'
-    }
-
     It 'Claude Code 폴더가 사용자 PATH 맨 앞이 아니면 -Prepend 할 일이다' {
-        $script:facts.UserPath = @('C:\pnpm', 'C:\claude\bin')
+        $script:facts.UserPath = @('C:\first', 'C:\claude\bin')
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Claude Code'
         $i.status | Should -Be '할 일'
         $i.detail | Should -Be 'pwsh -NoProfile -File tools/add-user-path.ps1 -Entry C:\claude\bin -Prepend'
     }
 
-    It 'Codex CLI 는 pnpm 목록에 없어도 codex 명령이 있으면 그대로이고, 둘 다 없으면 할 일이다' {
-        $script:facts.PnpmGlobal = @($script:facts.PnpmGlobal | Where-Object { $_ -ne '@openai/codex' })
-        $script:facts.Commands.codex = 'C:\codex\codex.exe'
-        (Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Codex CLI').status | Should -Be '그대로'
-
-        $script:facts.Commands.codex = $null
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Codex CLI'
+    It 'agy 폴더가 사용자 PATH 에 없으면 PATH 를 넣는 할 일이다' {
+        $script:facts.UserPath = @('C:\claude\bin')
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/agy'
         $i.status | Should -Be '할 일'
-        $i.install | Should -BeExactly 'pnpm add -g @openai/codex'
-    }
-
-    It 'WSL 패키지는 있고 VirtualMachinePlatform 이 꺼져 있으면 할 일: 재부팅 이다' {
-        $script:facts.VirtualMachinePlatform = $false
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/WSL'
-        $i.status | Should -Be '할 일'
-        $i.detail | Should -Be '재부팅'
+        $i.detail | Should -Be 'pwsh -NoProfile -File tools/add-user-path.ps1 -Entry C:\agy'
     }
 }
 
@@ -482,12 +433,12 @@ Describe 'check-all.ps1 PC 로컬 선택 파일' {
         $facts = New-FakeFacts -PcSetupDir $script:pcSetupDir
         $facts.NvmVersion = '1.2.2'
         $plain = Get-ReportFor -Facts $facts
-        $choices = @{ Path = 'C:\x\choices.json'; Error = ''; skip = @('windows-settings/개발자 모드', 'dev-tools/Fork'); keep = @('apps/nvm'); install = @('dev-tools/VS Code') }
+        $choices = @{ Path = 'C:\x\choices.json'; Error = ''; skip = @('windows-settings/개발자 모드', 'dev-tools/Gitleaks'); keep = @('apps/nvm'); install = @('dev-tools/Orca') }
         $report = Get-ReportFor -Facts $facts -Choices $choices
         (Get-Item1 $report 'windows-settings/개발자 모드').choice | Should -Be 'skip'
-        (Get-Item1 $report 'dev-tools/Fork').choice | Should -Be 'skip'
+        (Get-Item1 $report 'dev-tools/Gitleaks').choice | Should -Be 'skip'
         (Get-Item1 $report 'apps/nvm').choice | Should -Be 'keep'
-        (Get-Item1 $report 'dev-tools/VS Code').choice | Should -Be 'install'
+        (Get-Item1 $report 'dev-tools/Orca').choice | Should -Be 'install'
         (Get-Item1 $report 'apps/Git').choice | Should -Be ''
         (Get-Item1 $report 'apps/nvm').status | Should -Be (Get-Item1 $plain 'apps/nvm').status
         $report.choices.path | Should -Be 'C:\x\choices.json'
@@ -495,11 +446,11 @@ Describe 'check-all.ps1 PC 로컬 선택 파일' {
     }
 
     It '선언에 없는 id, 그 선택을 둘 수 없는 분류의 id, 두 번째로 나온 id 는 쓰지 않고 ignored 에 알린다' {
-        $choices = @{ Path = ''; Error = ''; skip = @('apps/없는 앱', 'fixed/ANYTHING_REPO', 'apps/Discord'); keep = @('dev-tools/Fork', 'apps/Discord'); install = @('apps/nvm') }
+        $choices = @{ Path = ''; Error = ''; skip = @('apps/없는 앱', 'fixed/ANYTHING_REPO', 'apps/Discord'); keep = @('dev-tools/Gitleaks', 'apps/Discord'); install = @('apps/nvm') }
         $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir) -Choices $choices
-        $report.choices.ignored | Should -Be @('skip: apps/없는 앱', 'skip: fixed/ANYTHING_REPO', 'keep: dev-tools/Fork', 'keep: apps/Discord', 'install: apps/nvm')
+        $report.choices.ignored | Should -Be @('skip: apps/없는 앱', 'skip: fixed/ANYTHING_REPO', 'keep: dev-tools/Gitleaks', 'keep: apps/Discord', 'install: apps/nvm')
         (Get-Item1 $report 'apps/Discord').choice | Should -Be 'skip'
-        (Get-Item1 $report 'dev-tools/Fork').choice | Should -Be ''
+        (Get-Item1 $report 'dev-tools/Gitleaks').choice | Should -Be ''
         (Get-Item1 $report 'fixed/ANYTHING_REPO').choice | Should -Be ''
     }
 
@@ -511,7 +462,7 @@ Describe 'check-all.ps1 PC 로컬 선택 파일' {
     }
 
     It '-Category 로 고른 분류 밖의 선택도 ignored 에 넣지 않는다' {
-        $choices = @{ Path = ''; Error = ''; skip = @('dev-tools/Fork') }
+        $choices = @{ Path = ''; Error = ''; skip = @('dev-tools/Gitleaks') }
         $report = Get-ReportFor -Facts (New-FakeFacts -PcSetupDir $script:pcSetupDir) -Categories 'apps' -Choices $choices
         @($report.choices.ignored).Count | Should -Be 0
     }

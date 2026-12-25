@@ -38,10 +38,10 @@ Windows 11 집 PC 를 저장소의 선언대로 맞추는 셋업 스킬이다. �
 | 남은 항목을 한 번에 맞추기 | `진행` |
 | 멈추기 | `중단` |
 | 개발툴을 미리 고르기 | "셋업해. 개발툴: <분류나 이름>" |
-| 저장한 선택 되돌리기 | "셋업해. VS Code 다시 묻기" |
+| 저장한 선택 되돌리기 | "셋업해. Orca 다시 묻기" |
 
 - 이 PC 의 선택은 `~/.config/pc-setup/choices.json` 에 저장된다.
-- 앱 업그레이드는 셋업이 하지 않는다. `winget upgrade`, `pnpm update -g` 등으로 직접 한다.
+- 앱 업그레이드는 셋업이 하지 않는다. `winget upgrade` 등으로 직접 한다.
 - 셋업 폴더가 `pc-setup/` 에서 이곳으로 옮겨져, 그 전에 셋업한 PC 는 `~/.gitconfig` 의 include 가 끊긴다. 셋업을 한 번 다시 돌리면 고쳐진다.
 
 ## 손으로 할 일
@@ -52,7 +52,6 @@ Windows 11 집 PC 를 저장소의 선언대로 맞추는 셋업 스킬이다. �
 
 - [ ] SSH 키, `~/.ssh/config`, 각종 토큰을 넣는다.
 - [ ] `gh auth login` 으로 GitHub CLI 에 로그인한다.
-- [ ] VS Code Settings Sync 에 로그인한다.
 - [ ] 작업 저장소들을 clone 한다.
 
 ### 저장소 도구
@@ -79,13 +78,9 @@ Windows 11 집 PC 를 저장소의 선언대로 맞추는 셋업 스킬이다. �
 - [ ] 설정의 기본값 프로필에서 글꼴을 `D2Coding` 으로 고른다.
 - [ ] 에이전트 CLI 에서 `Shift+Enter` 로 줄을 바꾸도록, 그 키에 Esc 다음 Enter 를 보내는 "입력 보내기" 동작을 등록한다.
 
-### Flutter
-
-- [ ] Android Studio 를 처음 실행해 SDK 를 설치하고 `flutter doctor --android-licenses` 를 실행한다.
-
 ## 고치기
 
-- 앱·외부 스킬·설정 파일·Windows 설정은 [declarations.md](declarations.md), 개발툴은 [dev-tools.md](dev-tools.md) 의 표에 한 줄을 더하거나 뺀다. 줄을 빼도 PC 에 설치된 것은 지워지지 않는다.
+- 앱·외부 스킬·설정 파일·Windows 설정은 [declarations.md](declarations.md), 개발툴은 [dev-tools.md](dev-tools.md) 의 표에 한 줄을 더하거나 뺀다. 개발툴에는 이 저장소가 쓰는 것만 둔다. 줄을 빼도 PC 에 설치된 것은 지워지지 않는다.
 - 저장소의 Pester 테스트를 모두 돌린다(Pester 6 이상, 저장소 맨 위 폴더에서):
 
   ```powershell

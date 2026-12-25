@@ -37,18 +37,16 @@
 | Chrome | 공식 배포 | Google Chrome 설치 프로그램(안정 채널) | | | 필요 | |
 | Discord | winget | `Discord.Discord` | user | | | |
 | Python | winget | `Python.Python.3.13` | user | 3.13 | 필요 | 기반 도구: codex-statusline 이 쓴다 |
-| Go | winget | `GoLang.Go` | machine | | | 기반 도구: 개발툴의 `go install` 이 쓴다 |
 | iCloud | winget msstore | `9PKTQ5699M62` | | | | |
 | nvm | 공식 배포 | nvm-windows 2.x 설치 프로그램 | | | | 기반 도구: Node 버전 관리 |
-| Node | nvm | | | 26 | | 기반 도구 |
-| pnpm | 공식 배포 | npm 전역 패키지 `pnpm` | | | | 기반 도구: 개발툴의 `pnpm add -g` 가 쓴다 |
+| Node | nvm | | | 26 | | 기반 도구: 외부 스킬의 `npx` 가 쓴다 |
 | RaiDrive | 공식 배포 | RaiDrive Mount | | | 필요 | |
 | D2Coding | 공식 배포 | NAVER D2Coding 글꼴 | | | | 터미널·편집기 글꼴 |
 | NVIDIA 드라이버 | 공식 배포 | NVIDIA 그래픽 드라이버 | | | | |
 
 - winget 앱은 범위 칸의 범위로 설치한다.
 - 공식 배포 앱은 아래 절의 설치 파일(최신 안정 버전)과 조용한 설치 방법을 그대로 쓴다. 같은 앱의 다른 설치 파일로 바꾸지 않는다.
-- 의존: Pester 는 PowerShell 7 에, Node 는 nvm 에, pnpm 은 Node 에 의존한다.
+- 의존: Pester 는 PowerShell 7 에, Node 는 nvm 에 의존한다.
 - NVIDIA 드라이버는 에이전트가 설치하지 않는다. 다르면 `할 일` 이다.
 
 ### Chrome
@@ -61,10 +59,6 @@
 - 설치 파일: 공식 GitHub 저장소(`nvm-windows/nvm`) 최신 안정 릴리스의 Community Build `nvm-<버전>-x64-setup.exe`. MSI 판은 쓰지 않는다.
 - 조용한 설치: 일반 권한으로 `nvm-<버전>-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. `/DIR` 은 주지 않는다.
 - 설치 프로그램이 스스로 UAC 를 물을 수 있다. 질문의 실행 줄에 `(UAC 를 물을 수 있음, 거부해도 됨)` 을 붙인다.
-
-### pnpm
-
-- `pnpm` 명령이 없을 때만 npm 전역 패키지로 설치한다. 그 뒤 `PNPM_HOME` 을 공식 문서의 방법으로 정하고, 그 폴더를 사용자 PATH 에 넣는다.
 
 ### Pester
 
