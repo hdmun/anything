@@ -109,7 +109,7 @@ Describe '선언 md 2개' {
                 }
             }
         }
-        $names.Count | Should -BeGreaterThan 60
+        $names.Count | Should -BeGreaterThan 15
     }
 
     It 'declarations.md 의 <App> 절에 설치 파일과 조용한 설치 줄이 있다 (공식 배포 앱의 설치 방법은 선언에 고정한다)' -ForEach @(

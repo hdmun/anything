@@ -226,17 +226,21 @@ function Get-InstalledProgramNames {
     return , [string[]]@($names | Where-Object { $_ } | Sort-Object -Unique)
 }
 
-function Get-UserFonts {
-    # 현재 사용자 글꼴 → @( @{ Name; Exists } )
-    $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-    $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
-    $props = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
-    if (-not $props) { return , @() }
-    $list = foreach ($p in $props.PSObject.Properties) {
-        if ($p.Name -like 'PS*') { continue }
-        $file = [string]$p.Value
-        if (-not [System.IO.Path]::IsPathRooted($file)) { $file = Join-Path $fontDir $file }
-        @{ Name = $p.Name; Exists = (Test-Path -LiteralPath $file -PathType Leaf) }
+function Get-InstalledFonts {
+    # 현재 사용자 글꼴과 모든 사용자 글꼴 → @( @{ Name; Exists } )
+    $sources = @(
+        @{ Key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'; Dir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts' }
+        @{ Key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'; Dir = Join-Path $env:SystemRoot 'Fonts' }
+    )
+    $list = foreach ($s in $sources) {
+        $props = Get-ItemProperty -LiteralPath $s.Key -ErrorAction SilentlyContinue
+        if (-not $props) { continue }
+        foreach ($p in $props.PSObject.Properties) {
+            if ($p.Name -like 'PS*') { continue }
+            $file = [string]$p.Value
+            if (-not [System.IO.Path]::IsPathRooted($file)) { $file = Join-Path $s.Dir $file }
+            @{ Name = $p.Name; Exists = (Test-Path -LiteralPath $file -PathType Leaf) }
+        }
     }
     return , @($list)
 }
@@ -372,10 +376,9 @@ function Get-SetupFacts {
     $f.UserPath = Get-UserPathEntries
     $f.UserEnv = @{
         ANYTHING_REPO = [Environment]::GetEnvironmentVariable('ANYTHING_REPO', 'User')
-        PNPM_HOME     = [Environment]::GetEnvironmentVariable('PNPM_HOME', 'User')
     }
     $f.Commands = @{}
-    foreach ($c in @('nvm', 'node', 'pnpm', 'npx', 'scoop', 'go', 'bun', 'claude', 'agy', 'flutter')) {
+    foreach ($c in @('nvm', 'node', 'npx', 'claude', 'agy', 'codex')) {
         $f.Commands[$c] = Get-CommandPath $c
     }
 
@@ -402,11 +405,9 @@ function Get-SetupFacts {
     if (& $need @('apps', 'dev-tools')) {
         $f.Winget = Get-WingetFacts
     }
-    if (& $need @('apps', 'dev-tools')) {
-        $f.Programs = Get-InstalledProgramNames
-    }
     if (& $need @('apps')) {
-        $f.Fonts = Get-UserFonts
+        $f.Programs = Get-InstalledProgramNames
+        $f.Fonts = Get-InstalledFonts
         $f.NvmVersion = if ($f.Commands.nvm) { Get-FirstLine (Invoke-External -FilePath 'nvm' -Arguments @('version') -TimeoutSec 30).Output } else { '' }
         $f.NodeVersion = if ($f.Commands.node) { Get-FirstLine (Invoke-External -FilePath 'node' -Arguments @('--version') -TimeoutSec 30).Output } else { '' }
         $f.Video = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object {
@@ -431,41 +432,6 @@ function Get-SetupFacts {
         $repos = [string[]]@($Declarations['external-skills'] | Where-Object { $_['방법'] -eq 'npx' } | ForEach-Object { $_['저장소'] } | Select-Object -Unique)
         $f.Npx = Get-NpxSkillFacts -Repos $repos
         $f.ClaudePlugins = Get-ClaudePluginFacts -Folders (Get-ClaudeFolders)
-    }
-    if (& $need @('dev-tools', 'config-files')) {
-        $scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $HOME 'scoop' }
-        $f.ScoopApps = [string[]]@(Get-ChildItem -LiteralPath (Join-Path $scoopRoot 'apps') -Directory -ErrorAction SilentlyContinue |
-                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'current') } | ForEach-Object { $_.Name })
-    }
-    if (& $need @('dev-tools')) {
-        $f.PnpmGlobal = [string[]]@()
-        if ($f.Commands.pnpm) {
-            $r = Invoke-External -FilePath 'pnpm' -Arguments @('ls', '-g', '--json', '--depth=0') -TimeoutSec 60
-            try {
-                $f.PnpmGlobal = [string[]]@(@($r.Output | ConvertFrom-Json) | ForEach-Object { if ($_.dependencies) { $_.dependencies.PSObject.Properties.Name } })
-            } catch { }
-        }
-        $f.GoBin = ''
-        if ($f.Commands.go) {
-            $gopath = Get-FirstLine (Invoke-External -FilePath 'go' -Arguments @('env', 'GOPATH') -TimeoutSec 30).Output
-            if ($gopath) { $f.GoBin = Join-Path ($gopath -split ';')[0] 'bin' }
-        }
-        $f.WslPackage = @(Get-AppxPackage -Name 'MicrosoftCorporationII.WindowsSubsystemForLinux' -ErrorAction SilentlyContinue).Count -gt 0
-        $vmp = Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" -ErrorAction SilentlyContinue
-        $f.VirtualMachinePlatform = if ($vmp) { [int]$vmp.InstallState -eq 1 } else { $false }
-        $f.WslDistros = [string[]]@(Get-ChildItem -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue | ForEach-Object {
-                (Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).DistributionName
-            } | Where-Object { $_ })
-        $hubEditor = 'C:\Program Files\Unity\Hub\Editor'
-        $hubFile = Join-Path $env:APPDATA 'UnityHub\secondaryInstallPath.json'
-        if (Test-Path -LiteralPath $hubFile) {
-            try {
-                $p = Get-Content -LiteralPath $hubFile -Raw -Encoding UTF8 | ConvertFrom-Json
-                if ($p) { $hubEditor = [string]$p }
-            } catch { }
-        }
-        $f.UnityEditors = [string[]]@(Get-ChildItem -LiteralPath $hubEditor -Directory -ErrorAction SilentlyContinue |
-                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Editor\Unity.exe') } | ForEach-Object { $_.Name })
     }
     return $f
 }
@@ -586,14 +552,6 @@ function Get-AppResult {
             if ($Facts.NodeVersion -notmatch ('^v?' + [regex]::Escape($line) + '\.')) { return @('다름', "버전 다름: $($Facts.NodeVersion) / $line", @()) }
             return @('그대로', '', @())
         }
-        'pnpm' {
-            $diff = @()
-            if (-not $Facts.Commands.pnpm) { $diff += 'pnpm 명령 없음' }
-            if (-not $Facts.UserEnv.PNPM_HOME) { $diff += 'PNPM_HOME 없음' }
-            elseif ($Facts.UserPath -notcontains (ConvertTo-NormalPath $Facts.UserEnv.PNPM_HOME)) { $diff += 'PNPM_HOME 이 사용자 PATH 에 없음' }
-            if ($diff.Count -gt 0) { return @('다름', ($diff -join ', '), @()) }
-            return @('그대로', '', @())
-        }
         'RaiDrive' {
             if (Test-Has $Facts.Programs { $_.StartsWith('RaiDrive') }) { return @('그대로', '', @()) }
             return @('다름', '설치 안 됨', @())
@@ -690,15 +648,12 @@ function Get-ConfigFileTarget {
 
 # 설정 파일 표의 거는 방법 칸 → link-config.ps1 -Mode
 $script:ConfigFileModes = @{
-    '링크'                = 'Link'
     '로컬 파일이 include' = 'GitInclude'
 }
 
 function Get-ConfigFileItems {
     # Invoker: @{ Source; Target; Mode } → link-config.ps1 -Check 출력 한 줄. 테스트에서 바꿔 끼운다.
-    param([object[]]$Rows, [hashtable]$Facts, [string]$PcSetupDir, [scriptblock]$Invoker)
-    # 원래 자리가 scoop 개발툴 설치에 기대는 설정 파일 → scoop 앱 이름
-    $scoopDependency = @{ 'nano' = 'nano' }
+    param([object[]]$Rows, [string]$PcSetupDir, [scriptblock]$Invoker)
     $items = foreach ($row in $Rows) {
         $name = $row['설정 파일']
         $mode = $script:ConfigFileModes[$row['거는 방법']]
@@ -712,11 +667,8 @@ function Get-ConfigFileItems {
         $status = '그대로'
         $detail = ''
         if ($line -ne '그대로') {
-            $dep = $scoopDependency[$name]
-            $depMissing = $dep -and $Facts.ScoopApps -notcontains $dep
             $word = ($line -split '[\s:]', 2)[0]
-            if ($depMissing) { $status = '할 일'; $detail = "$name 설치 뒤 셋업을 다시 실행" }
-            elseif (-not $target) { $status = '확인 못 함'; $detail = '원래 자리를 찾지 못함' }
+            if (-not $target) { $status = '확인 못 함'; $detail = '원래 자리를 찾지 못함' }
             elseif ($word -eq '다름') { $status = '다름'; $detail = $line }
             elseif ($word -eq '실패') { $status = '실패'; $detail = $line }
             else { $status = '확인 못 함'; $detail = 'link-config.ps1 출력을 읽지 못함' }
@@ -726,109 +678,31 @@ function Get-ConfigFileItems {
     return , @($items)
 }
 
-function Get-DevToolGuide {
-    # 설치 안내: 원천별 틀에 원천 힌트·범위를 넣고 설치 안내 칸을 덧붙인다. 공식 배포는 칸을 그대로 쓴다.
-    param([string]$Source, [string]$Hint, [string]$Scope, [string]$Note)
-    $cmd = switch ($Source) {
-        'winget' { if ($Scope) { "winget install --id $Hint -e --scope $Scope" } else { "winget install --id $Hint -e" } }
-        'winget msstore' { "winget install --id $Hint -e --source msstore" }
-        'scoop' { "scoop install $Hint" }
-        'pnpm' { "pnpm add -g $Hint" }
-        'go' { "go install $Hint@latest" }
-        default { $null }
-    }
-    if ($null -eq $cmd) { return $Note }
-    if ($Note) { return "$cmd ($Note)" }
-    return $cmd
-}
-
-function Get-DevToolInstall {
-    # 사람이 고르면 셋업이 실행할 설치 명령. 공식 배포처럼 셋업이 실행하지 않는 원천은 빈 글이다.
-    param([string]$Source, [string]$Hint, [string]$Scope)
-    $agree = '--accept-package-agreements --accept-source-agreements --disable-interactivity'
-    switch ($Source) {
-        'winget' { if ($Scope) { return "winget install --id $Hint -e --scope $Scope $agree" }; return "winget install --id $Hint -e $agree" }
-        'winget msstore' { return "winget install --id $Hint -e --source msstore $agree" }
-        'scoop' { return "scoop install $Hint" }
-        'pnpm' { return "pnpm add -g $Hint" }
-        'go' { return "go install $Hint@latest" }
-    }
-    return ''
-}
-
 function Get-DevToolResult {
     # 개발툴 한 줄 → @(<상태>, <설명>, <설치 명령>). 상태는 그대로 | 할 일 | 확인 못 함 | 수동 확인
-    # 설치 명령은 없는 개발툴을 사람이 고르면 셋업이 실행할 명령이다. 셋업이 설치할 수 없으면 빈 글이다.
+    # 설명은 사람용 설치 안내, 설치 명령은 사람이 고르면 셋업이 실행할 명령이다. 공식 배포는 셋업이 설치하지 않아 설치 명령이 없다.
     param([System.Collections.IDictionary]$Row, [hashtable]$Facts)
     $name = $Row['개발툴']
-    $source = $Row['원천']
-    $hint = $Row['원천 힌트']
-    $guide = Get-DevToolGuide -Source $source -Hint $hint -Scope $Row['범위'] -Note $Row['설치 안내']
-    $todo = @('할 일', $guide, (Get-DevToolInstall -Source $source -Hint $hint -Scope $Row['범위']))
-    switch ($source) {
-        { $_ -in @('winget', 'winget msstore') } {
-            $r = Test-WingetInstalled -Source $source -Hint $hint -Facts $Facts
-            if ($r -eq '그대로') { return @('그대로', '') }
-            if ($name -match '^Unity (\S+) 에디터$') {
-                $line = $Matches[1]
-                if (Test-Has $Facts.UnityEditors { $_.StartsWith("$line.") }) { return @('그대로', '') }
-            }
-            if ($r -eq '확인 못 함') { return @('확인 못 함', 'winget 목록을 읽지 못함') }
-            return $todo
-        }
-        'scoop' {
-            if ($Facts.Commands.scoop -and ($Facts.ScoopApps -contains ($hint -split '/')[-1])) { return @('그대로', '') }
-            if (-not $Facts.Commands.scoop) { return @('할 일', "scoop 을 먼저 설치한 뒤 $guide", '') }
-            return $todo
-        }
-        'pnpm' {
-            $ok = $Facts.Commands.pnpm -and ($Facts.PnpmGlobal -contains $hint)
-            if ($ok -and $name -eq 'Codex CLI') {
-                $ok = $Facts.UserEnv.PNPM_HOME -and ($Facts.UserPath -contains (ConvertTo-NormalPath $Facts.UserEnv.PNPM_HOME))
-            }
-            if ($ok) { return @('그대로', '') }
-            return $todo
-        }
-        'go' {
-            if ($Facts.GoBin -and (Test-Path -LiteralPath (Join-Path $Facts.GoBin ((($hint -split '/')[-1]) + '.exe')))) { return @('그대로', '') }
-            return $todo
-        }
-        '공식 배포' {
-            switch ($name) {
-                'Bun' { if ($Facts.Commands.bun) { return @('그대로', '') }; return $todo }
-                'CMake' { if (Test-Has $Facts.Programs { $_ -ceq 'CMake' }) { return @('그대로', '') }; return $todo }
-                'DBeaver' { if (Test-Has $Facts.Programs { $_.StartsWith('DBeaver') }) { return @('그대로', '') }; return $todo }
-                'SQL Server LocalDB 2019·2025' {
-                    if ((Test-Has $Facts.Programs { $_.StartsWith('Microsoft SQL Server 2019 LocalDB') }) -and
-                        (Test-Has $Facts.Programs { $_.StartsWith('Microsoft SQL Server 2025 LocalDB') })) { return @('그대로', '') }
-                    return $todo
-                }
-                'Ubuntu 24.04' { if ($Facts.WslPackage -and ($Facts.WslDistros -contains 'Ubuntu-24.04')) { return @('그대로', '') }; return $todo }
-                'WSL' {
-                    if ($Facts.WslPackage -and $Facts.VirtualMachinePlatform) { return @('그대로', '') }
-                    if ($Facts.WslPackage) { return @('할 일', '재부팅') }
-                    return $todo
-                }
-                'Claude Code' {
-                    if (-not $Facts.Commands.claude) { return $todo }
-                    $dir = ConvertTo-NormalPath (Split-Path -Parent $Facts.Commands.claude)
-                    if (@($Facts.UserPath).Count -gt 0 -and $Facts.UserPath[0] -ieq $dir) { return @('그대로', '') }
-                    return @('할 일', "pwsh -NoProfile -File tools/add-user-path.ps1 -Entry $dir -Prepend")
-                }
-                'agy' {
-                    if (-not $Facts.Commands.agy) { return $todo }
-                    $dir = ConvertTo-NormalPath (Split-Path -Parent $Facts.Commands.agy)
-                    if ($Facts.UserPath -contains $dir) { return @('그대로', '') }
-                    return @('할 일', "pwsh -NoProfile -File tools/add-user-path.ps1 -Entry $dir")
-                }
-                'Flutter' {
-                    if ($Facts.Commands.flutter -and ($Facts.UserPath -contains (ConvertTo-NormalPath (Split-Path -Parent $Facts.Commands.flutter)))) { return @('그대로', '') }
-                    return $todo
-                }
-            }
-        }
+    if ($Row['원천'] -eq 'winget') {
+        $r = Test-WingetInstalled -Source 'winget' -Hint $Row['원천 힌트'] -Facts $Facts
+        if ($r -eq '그대로') { return @('그대로', '') }
+        if ($r -eq '확인 못 함') { return @('확인 못 함', 'winget 목록을 읽지 못함') }
+        $cmd = "winget install --id $($Row['원천 힌트']) -e --scope $($Row['범위'])"
+        return @('할 일', $cmd, "$cmd --accept-package-agreements --accept-source-agreements --disable-interactivity")
     }
-    return @('수동 확인', 'check-all 이 확인 방법을 모르는 개발툴')
+    $command = @{ 'Claude Code' = 'claude'; 'agy' = 'agy'; 'Codex CLI' = 'codex' }[$name]
+    if ($Row['원천'] -ne '공식 배포' -or -not $command) { return @('수동 확인', 'check-all 이 확인 방법을 모르는 개발툴') }
+    $path = $Facts.Commands[$command]
+    if (-not $path) { return @('할 일', $Row['설치 안내']) }
+    $dir = ConvertTo-NormalPath (Split-Path -Parent $path)
+    if ($name -eq 'Claude Code' -and @($Facts.UserPath)[0] -ine $dir) {
+        # 다른 설치 경로(npm 등)의 claude 보다 먼저 잡히게 맨 앞에 둔다.
+        return @('할 일', "pwsh -NoProfile -File tools/add-user-path.ps1 -Entry $dir -Prepend")
+    }
+    if ($name -eq 'agy' -and $Facts.UserPath -notcontains $dir) {
+        return @('할 일', "pwsh -NoProfile -File tools/add-user-path.ps1 -Entry $dir")
+    }
+    return @('그대로', '')
 }
 
 function Get-DevToolItems {
@@ -836,7 +710,7 @@ function Get-DevToolItems {
     $items = foreach ($row in $Rows) {
         $r = Get-DevToolResult -Row $row -Facts $Facts
         $install = if ($r.Count -gt 2) { [string]$r[2] } else { '' }
-        $elevate = ($row['원천'] -in @('winget', 'winget msstore')) -and $row['범위'] -eq 'machine'
+        $elevate = $row['원천'] -eq 'winget' -and $row['범위'] -eq 'machine'
         New-CheckItem -CategoryId 'dev-tools' -Name $row['개발툴'] -Status $r[0] -Detail $r[1] -Elevate $elevate -Extra ([ordered]@{
                 group = $row['_Section']; source = $row['원천']; hint = $row['원천 힌트']; scope = $row['범위']; install = $install
             })
@@ -946,7 +820,7 @@ function Get-CheckReport {
             'windows-settings' { Get-WindowsSettingItems -Rows $rows -Facts $Facts }
             'apps' { Get-AppItems -Rows $rows -Facts $Facts }
             'external-skills' { Get-ExternalSkillItems -Rows $rows -Facts $Facts }
-            'config-files' { Get-ConfigFileItems -Rows $rows -Facts $Facts -PcSetupDir $PcSetupDir -Invoker $LinkConfigInvoker }
+            'config-files' { Get-ConfigFileItems -Rows $rows -PcSetupDir $PcSetupDir -Invoker $LinkConfigInvoker }
             'dev-tools' { Get-DevToolItems -Rows $rows -Facts $Facts }
         }
         foreach ($item in @($items)) {

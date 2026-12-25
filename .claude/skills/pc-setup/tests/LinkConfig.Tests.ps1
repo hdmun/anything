@@ -48,158 +48,6 @@
     }
 }
 
-Describe 'link-config.ps1 -Mode Link' {
-    BeforeEach {
-        $testDriveFull = (Get-Item -LiteralPath 'TestDrive:/').FullName
-        $script:caseRoot = Join-Path $testDriveFull ([guid]::NewGuid().ToString('N'))
-        New-Item -Path $script:caseRoot -ItemType Directory -Force | Out-Null
-        $script:srcFile = (New-Item -Path (Join-Path $script:caseRoot 'source.txt') -ItemType File -Value 'repo-content' -Force).FullName
-    }
-
-    It '① 없음(부모 폴더 있음) -> -Check 다름: 없음(안 바꿈), 실행 바꿈: 링크 만듦, 두 번째 그대로' {
-        $dest = Join-Path $script:caseRoot 'target.txt'
-
-        $rCheck = Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link
-        $rCheck.Line | Should -Be '다름: 없음'
-        $rCheck.ExitCode | Should -Be 0
-
-        $rFix = Invoke-Main -Source $script:srcFile -Target $dest -Mode Link
-        $rFix.Line | Should -Be '바꿈: 링크 만듦'
-        $rFix.ExitCode | Should -Be 0
-        (Get-Item -LiteralPath $dest -Force).LinkType | Should -Be 'SymbolicLink'
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '② 없음(부모 폴더도 없음) -> -Check 는 폴더도 안 만듦, 실행은 부모 폴더+링크 만듦, 두 번째 그대로' {
-        $dest = Join-Path $script:caseRoot 'nested\sub\target.txt'
-
-        $rCheck = Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link
-        $rCheck.Line | Should -Be '다름: 없음'
-        Test-Path -LiteralPath (Split-Path -Parent $dest) | Should -BeFalse
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '바꿈: 링크 만듦'
-        (Get-Item -LiteralPath $dest -Force).LinkType | Should -Be 'SymbolicLink'
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '③ Source 를 가리키는 링크(상대 경로 대상) -> -Check·실행 모두 그대로' {
-        $dest = Join-Path $script:caseRoot 'target.txt'
-        New-Item -ItemType SymbolicLink -Path $dest -Target 'source.txt' -Force | Out-Null
-
-        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '③ Source 를 가리키는 링크(절대 경로 대상) -> 그대로' {
-        $dest = Join-Path $script:caseRoot 'target.txt'
-        New-Item -ItemType SymbolicLink -Path $dest -Target $script:srcFile -Force | Out-Null
-
-        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '④ 다른 곳을 가리키는 링크 -> -Check 다름(안 바꿈), 실행 바꿈(백업 없음), 두 번째 그대로' {
-        $other = (New-Item -Path (Join-Path $script:caseRoot 'other.txt') -ItemType File -Value 'other' -Force).FullName
-        $dest = Join-Path $script:caseRoot 'target.txt'
-        New-Item -ItemType SymbolicLink -Path $dest -Target $other -Force | Out-Null
-
-        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '다름: 다른 곳을 가리키는 링크'
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '바꿈: 링크 만듦'
-        @((Get-Item -LiteralPath $dest -Force).Target)[0] | Should -Be $script:srcFile
-        (Get-ChildItem -LiteralPath $script:caseRoot -Filter '*.bak-*').Count | Should -Be 0
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '⑤ 끊어진 링크 -> -Check 다름: 다른 곳을 가리키는 링크(안 바꿈), 실행 다시 걸어 바꿈, 두 번째 그대로' {
-        $missing = Join-Path $script:caseRoot 'gone.txt'
-        $dest = Join-Path $script:caseRoot 'broken.txt'
-        New-Item -ItemType SymbolicLink -Path $dest -Target $missing -Force | Out-Null
-
-        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '다름: 다른 곳을 가리키는 링크'
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '바꿈: 링크 만듦'
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '⑥ 내용이 다른 일반 파일 -> -Check 다름: 일반 파일(안 바꿈), 실행 백업 후 링크, 백업 내용 유지, 두 번째 그대로' {
-        Mock Get-BackupStamp { '20261111-101500' }
-        $dest = Join-Path $script:caseRoot 'target.txt'
-        [System.IO.File]::WriteAllText($dest, 'local-original-content')
-
-        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '다름: 일반 파일'
-
-        $expectedBackup = "${dest}.bak-20261111-101500"
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be "바꿈: 링크 만듦 (백업: $expectedBackup)"
-        [System.IO.File]::ReadAllText($expectedBackup) | Should -Be 'local-original-content'
-        (Get-Item -LiteralPath $dest -Force).LinkType | Should -Be 'SymbolicLink'
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '⑦ 바이트까지 같은 일반 파일 -> -Check 다름: 일반 파일(안 바꿈), 실행 백업 없이 링크, 두 번째 그대로' {
-        $dest = Join-Path $script:caseRoot 'target.txt'
-        [System.IO.File]::Copy($script:srcFile, $dest, $true)
-
-        (Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '다름: 일반 파일'
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '바꿈: 링크 만듦'
-        (Get-ChildItem -LiteralPath $script:caseRoot -Filter '*.bak-*').Count | Should -Be 0
-        (Get-Item -LiteralPath $dest -Force).LinkType | Should -Be 'SymbolicLink'
-
-        (Invoke-Main -Source $script:srcFile -Target $dest -Mode Link).Line | Should -Be '그대로'
-    }
-
-    It '⑧ 폴더가 있음 -> -Check 이어도 실패: 링크 자리에 폴더가 있다, 종료 코드 1' {
-        $dest = Join-Path $script:caseRoot 'dir-here'
-        New-Item -Path $dest -ItemType Directory -Force | Out-Null
-
-        $rCheck = Invoke-CheckUnchanged -Root $script:caseRoot -Source $script:srcFile -Target $dest -Mode Link
-        $rCheck.Line | Should -Be '실패: 링크 자리에 폴더가 있다'
-        $rCheck.ExitCode | Should -Be 1
-
-        $rFix = Invoke-Main -Source $script:srcFile -Target $dest -Mode Link
-        $rFix.Line | Should -Be '실패: 링크 자리에 폴더가 있다'
-        $rFix.ExitCode | Should -Be 1
-    }
-
-    It '⑨ 링크 만들기 예외 + Developer Mode 꺼짐 -> 실패: Developer Mode 꺼짐, 종료 코드 1' {
-        Mock New-SymbolicLink { throw 'x' }
-        Mock Test-DeveloperMode { $false }
-        $dest = Join-Path $script:caseRoot 'target.txt'
-
-        $r = Invoke-Main -Source $script:srcFile -Target $dest -Mode Link
-        $r.Line | Should -Be '실패: Developer Mode 꺼짐'
-        $r.ExitCode | Should -Be 1
-    }
-
-    It '⑩ 링크 만들기 예외 + Developer Mode 켜짐 -> 실패: 링크를 만들지 못했다: x, 종료 코드 1' {
-        Mock New-SymbolicLink { throw 'x' }
-        Mock Test-DeveloperMode { $true }
-        $dest = Join-Path $script:caseRoot 'target.txt'
-
-        $r = Invoke-Main -Source $script:srcFile -Target $dest -Mode Link
-        $r.Line | Should -Be '실패: 링크를 만들지 못했다: x'
-        $r.ExitCode | Should -Be 1
-    }
-
-    It '-Target 의 ~ 와 $env:이름 과 / 를 펼친다' {
-        $env:PC_SETUP_TEST_LINKCONFIG_DEST = $script:caseRoot
-        try {
-            $dest = Join-Path $script:caseRoot 'env\target.txt'
-            (Invoke-Main -Source $script:srcFile -Target '$env:PC_SETUP_TEST_LINKCONFIG_DEST/env/target.txt' -Mode Link).Line | Should -Be '바꿈: 링크 만듦'
-            (Get-Item -LiteralPath $dest -Force).LinkType | Should -Be 'SymbolicLink'
-        } finally {
-            Remove-Item Env:PC_SETUP_TEST_LINKCONFIG_DEST -ErrorAction SilentlyContinue
-        }
-
-        Expand-SetupPath -Path '~/a/b' | Should -Be ($HOME + '\a\b')
-        Expand-SetupPath -Path '~' | Should -Be $HOME
-    }
-}
-
 Describe 'link-config.ps1 -Mode GitInclude' {
     BeforeEach {
         $testDriveFull = (Get-Item -LiteralPath 'TestDrive:/').FullName
@@ -300,6 +148,19 @@ Describe 'link-config.ps1 -Mode GitInclude' {
         (Invoke-Main -Source $script:srcFile -Target $script:dest -Mode GitInclude).Line | Should -Be '그대로'
     }
 
+    It '-Target 의 ~ 와 $env:이름 과 / 를 펼친다' {
+        $env:PC_SETUP_TEST_LINKCONFIG_DEST = $script:caseRoot
+        try {
+            (Invoke-Main -Source $script:srcFile -Target '$env:PC_SETUP_TEST_LINKCONFIG_DEST/.gitconfig' -Mode GitInclude).Line | Should -Be '바꿈: 새 파일에 [include] 넣음'
+            Test-Path -LiteralPath $script:dest -PathType Leaf | Should -BeTrue
+        } finally {
+            Remove-Item Env:PC_SETUP_TEST_LINKCONFIG_DEST -ErrorAction SilentlyContinue
+        }
+
+        Expand-SetupPath -Path '~/a/b' | Should -Be ($HOME + '\a\b')
+        Expand-SetupPath -Path '~' | Should -Be $HOME
+    }
+
     It 'SourceKey 는 Source 전체 경로의 끝 세 부분이다' {
         Get-SourceKey -Source $script:srcFile | Should -Be 'pc-setup/config/gitconfig'
         Get-SourceKey -Source 'C:\a\b\c\d.txt' | Should -Be 'b/c/d.txt'
@@ -316,13 +177,13 @@ Describe 'link-config.ps1 에러 처리' {
     }
 
     It '-Source 빠짐 -> 실패: Source 가 없다' {
-        $r = Invoke-Main -Target $script:dest -Mode Link
+        $r = Invoke-Main -Target $script:dest -Mode GitInclude
         $r.Line | Should -Be '실패: Source 가 없다'
         $r.ExitCode | Should -Be 1
     }
 
     It '-Target 빠짐 -> 실패: Target 가 없다' {
-        $r = Invoke-Main -Source $script:srcFile -Mode Link
+        $r = Invoke-Main -Source $script:srcFile -Mode GitInclude
         $r.Line | Should -Be '실패: Target 가 없다'
         $r.ExitCode | Should -Be 1
     }
@@ -333,30 +194,30 @@ Describe 'link-config.ps1 에러 처리' {
         $r.ExitCode | Should -Be 1
     }
 
-    It '-Mode 가 Link·GitInclude 가 아님 -> 실패: Mode 는 Link, GitInclude 가운데 하나다' {
+    It '-Mode 가 GitInclude 가 아님 -> 실패: Mode 는 GitInclude 만 쓴다' {
         $r = Invoke-Main -Source $script:srcFile -Target $script:dest -Mode Copy
-        $r.Line | Should -Be '실패: Mode 는 Link, GitInclude 가운데 하나다'
+        $r.Line | Should -Be '실패: Mode 는 GitInclude 만 쓴다'
         $r.ExitCode | Should -Be 1
     }
 
     It '-Source 파일 없음 -> 실패: 정본 파일이 없다: Source 경로' {
         $missing = Join-Path $script:caseRoot 'missing.txt'
-        $r = Invoke-Main -Source $missing -Target $script:dest -Mode Link
+        $r = Invoke-Main -Source $missing -Target $script:dest -Mode GitInclude
         $r.Line | Should -Be "실패: 정본 파일이 없다: $missing"
         $r.ExitCode | Should -Be 1
     }
 
     It '-Target 의 환경 변수 없음 -> 실패: 환경 변수 이름 이 없다, 아무것도 안 만듦' {
         $before = Get-TreeSnapshot -Root $script:caseRoot
-        $r = Invoke-Main -Source $script:srcFile -Target '$env:PC_SETUP_NO_SUCH_ENV_VAR_I150/a' -Mode Link
+        $r = Invoke-Main -Source $script:srcFile -Target '$env:PC_SETUP_NO_SUCH_ENV_VAR_I150/a' -Mode GitInclude
         $r.Line | Should -Be "실패: 환경 변수 'PC_SETUP_NO_SUCH_ENV_VAR_I150' 이 없다"
         $r.ExitCode | Should -Be 1
         Get-TreeSnapshot -Root $script:caseRoot | Should -Be $before
     }
 
     It '그 밖의 예외 -> 실패: 예외 메시지' {
-        Mock Invoke-LinkFile { throw 'boom' }
-        $r = Invoke-Main -Source $script:srcFile -Target $script:dest -Mode Link
+        Mock Invoke-GitIncludeFile { throw 'boom' }
+        $r = Invoke-Main -Source $script:srcFile -Target $script:dest -Mode GitInclude
         $r.Line | Should -Be '실패: boom'
         $r.ExitCode | Should -Be 1
     }
@@ -382,10 +243,10 @@ Describe 'link-config.ps1 (자식 pwsh -File)' {
     }
 
     It '-Check 다름 -> 한 줄, 종료 코드 0' {
-        $out = @(& pwsh -NoProfile -File $script:toolPath -Source $script:srcFile -Target $script:dest -Mode Link -Check)
+        $out = @(& pwsh -NoProfile -File $script:toolPath -Source $script:srcFile -Target $script:dest -Mode GitInclude -Check)
         $LASTEXITCODE | Should -Be 0
         $out.Count | Should -Be 1
-        $out[0] | Should -Be '다름: 없음'
+        $out[0] | Should -Be '다름: 파일 없음'
     }
 
     It 'GitInclude 바꿈 다음 그대로 -> 각 한 줄, 종료 코드 0' {
@@ -401,14 +262,15 @@ Describe 'link-config.ps1 (자식 pwsh -File)' {
     It '-Mode 잘못됨 -> 한 줄 실패, 종료 코드 1' {
         $out = @(& pwsh -NoProfile -File $script:toolPath -Source $script:srcFile -Target $script:dest -Mode Copy)
         $LASTEXITCODE | Should -Be 1
-        $out | Should -Be @('실패: Mode 는 Link, GitInclude 가운데 하나다')
+        $out | Should -Be @('실패: Mode 는 GitInclude 만 쓴다')
     }
 
     It '폴더 자리 -> 한 줄 실패, 종료 코드 1' {
         New-Item -Path $script:dest -ItemType Directory -Force | Out-Null
-        $out = @(& pwsh -NoProfile -File $script:toolPath -Source $script:srcFile -Target $script:dest -Mode Link -Check)
+        $out = @(& pwsh -NoProfile -File $script:toolPath -Source $script:srcFile -Target $script:dest -Mode GitInclude)
         $LASTEXITCODE | Should -Be 1
-        $out | Should -Be @('실패: 링크 자리에 폴더가 있다')
+        $out.Count | Should -Be 1
+        $out[0] | Should -BeLike '실패: *'
     }
 }
 
@@ -430,14 +292,14 @@ Describe 'link-config.ps1 출력 인코딩 (자식 pwsh -File, 바이트)' {
     }
 
     It '다름 줄이 콘솔 코드 페이지와 상관없이 BOM 없는 UTF-8 바이트다, 종료 코드 0' {
-        $r = Invoke-ChildRaw -Arguments @('-Source', $script:srcFile, '-Target', $script:dest, '-Mode', 'Link', '-Check')
+        $r = Invoke-ChildRaw -Arguments @('-Source', $script:srcFile, '-Target', $script:dest, '-Mode', 'GitInclude', '-Check')
         $r.ExitCode | Should -Be 0
-        $r.Bytes | Should -Be ([System.Text.UTF8Encoding]::new($false).GetBytes("다름: 없음`r`n"))
+        $r.Bytes | Should -Be ([System.Text.UTF8Encoding]::new($false).GetBytes("다름: 파일 없음`r`n"))
     }
 
     It '실패 줄도 UTF-8 바이트다, 종료 코드 1' {
         $r = Invoke-ChildRaw -Arguments @('-Source', $script:srcFile, '-Target', $script:dest, '-Mode', 'Copy')
         $r.ExitCode | Should -Be 1
-        $r.Bytes | Should -Be ([System.Text.UTF8Encoding]::new($false).GetBytes("실패: Mode 는 Link, GitInclude 가운데 하나다`r`n"))
+        $r.Bytes | Should -Be ([System.Text.UTF8Encoding]::new($false).GetBytes("실패: Mode 는 GitInclude 만 쓴다`r`n"))
     }
 }
