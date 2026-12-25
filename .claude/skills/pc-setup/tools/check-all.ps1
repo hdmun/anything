@@ -226,17 +226,21 @@ function Get-InstalledProgramNames {
     return , [string[]]@($names | Where-Object { $_ } | Sort-Object -Unique)
 }
 
-function Get-UserFonts {
-    # 현재 사용자 글꼴 → @( @{ Name; Exists } )
-    $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-    $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
-    $props = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
-    if (-not $props) { return , @() }
-    $list = foreach ($p in $props.PSObject.Properties) {
-        if ($p.Name -like 'PS*') { continue }
-        $file = [string]$p.Value
-        if (-not [System.IO.Path]::IsPathRooted($file)) { $file = Join-Path $fontDir $file }
-        @{ Name = $p.Name; Exists = (Test-Path -LiteralPath $file -PathType Leaf) }
+function Get-InstalledFonts {
+    # 현재 사용자 글꼴과 모든 사용자 글꼴 → @( @{ Name; Exists } )
+    $sources = @(
+        @{ Key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'; Dir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts' }
+        @{ Key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'; Dir = Join-Path $env:SystemRoot 'Fonts' }
+    )
+    $list = foreach ($s in $sources) {
+        $props = Get-ItemProperty -LiteralPath $s.Key -ErrorAction SilentlyContinue
+        if (-not $props) { continue }
+        foreach ($p in $props.PSObject.Properties) {
+            if ($p.Name -like 'PS*') { continue }
+            $file = [string]$p.Value
+            if (-not [System.IO.Path]::IsPathRooted($file)) { $file = Join-Path $s.Dir $file }
+            @{ Name = $p.Name; Exists = (Test-Path -LiteralPath $file -PathType Leaf) }
+        }
     }
     return , @($list)
 }
@@ -403,7 +407,7 @@ function Get-SetupFacts {
     }
     if (& $need @('apps')) {
         $f.Programs = Get-InstalledProgramNames
-        $f.Fonts = Get-UserFonts
+        $f.Fonts = Get-InstalledFonts
         $f.NvmVersion = if ($f.Commands.nvm) { Get-FirstLine (Invoke-External -FilePath 'nvm' -Arguments @('version') -TimeoutSec 30).Output } else { '' }
         $f.NodeVersion = if ($f.Commands.node) { Get-FirstLine (Invoke-External -FilePath 'node' -Arguments @('--version') -TimeoutSec 30).Output } else { '' }
         $f.Video = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object {

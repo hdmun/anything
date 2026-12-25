@@ -213,6 +213,15 @@ Describe 'check-all.ps1 판정' {
         $i.detail | Should -Be 'nvm 없음'
     }
 
+    It '글꼴은 현재 사용자용과 모든 사용자용을 모두 읽는다' {
+        Mock Get-ItemProperty { [pscustomobject]@{ 'User (TrueType)' = 'u.ttf' } } -ParameterFilter { $LiteralPath -like 'HKCU:*Fonts' }
+        Mock Get-ItemProperty { [pscustomobject]@{ 'D2Coding (TrueType)' = 'd.ttc' } } -ParameterFilter { $LiteralPath -like 'HKLM:*Fonts' }
+        Mock Test-Path { @($LiteralPath)[0] -eq (Join-Path $env:SystemRoot 'Fonts\d.ttc') }
+        $fonts = Get-InstalledFonts
+        @($fonts | ForEach-Object { $_.Name }) | Should -Be @('User (TrueType)', 'D2Coding (TrueType)')
+        @($fonts | ForEach-Object { $_.Exists }) | Should -Be @($false, $true)
+    }
+
     It 'Chrome Beta 만 있으면 Chrome 은 다름이다' {
         $script:facts.Programs = @('Google Chrome Beta')
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/Chrome'
