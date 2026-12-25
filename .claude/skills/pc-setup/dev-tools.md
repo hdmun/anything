@@ -73,8 +73,6 @@
 | .NET SDK 9 | winget | `Microsoft.DotNet.SDK.9` | | |
 | OpenJDK 17 | winget | `Microsoft.OpenJDK.17` | | |
 | LLVM MinGW (UCRT) | winget | `MartinStorsjo.LLVM-MinGW.UCRT` | | |
-| Node.js 23 | winget | `OpenJS.NodeJS.23` | | 꼭 필요할 때만 설치한다 (주의: 앱 nvm 이 Node 를 맡아 겹친다) |
-| fnm | winget | `Schniz.fnm` | | 꼭 필요할 때만 설치한다 (주의: 앱 nvm 과 같은 일을 하는 Node 버전 관리자라 겹친다) |
 
 ## Go 도구
 
