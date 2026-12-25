@@ -74,6 +74,11 @@ Windows 11 집 PC 를 저장소의 선언대로 맞추는 셋업 스킬이다. �
 - [ ] im-not-ai 의 Codex 판: im-not-ai 저장소를 clone 한 폴더의 Git Bash 에서 `./install.sh --codex-only --copy` ([INSTALL.md](https://github.com/epoko77-ai/im-not-ai/blob/main/INSTALL.md))
 - [ ] 선언에 없는 플러그인과 `settings.json` 의 나머지 키를 맞춘다.
 
+### Windows Terminal
+
+- [ ] 설정의 기본값 프로필에서 글꼴을 `D2Coding` 으로 고른다.
+- [ ] 에이전트 CLI 에서 `Shift+Enter` 로 줄을 바꾸도록, 그 키에 Esc 다음 Enter 를 보내는 "입력 보내기" 동작을 등록한다.
+
 ### Flutter
 
 - [ ] Android Studio 를 처음 실행해 SDK 를 설치하고 `flutter doctor --android-licenses` 를 실행한다.

@@ -41,7 +41,6 @@
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
             ScoopApps               = @('git-filter-repo', 'nano')
-            WindowsTerminalPackaged = $true
             PnpmGlobal              = @($decl['dev-tools'] | Where-Object { $_['원천'] -eq 'pnpm' } | ForEach-Object { $_['원천 힌트'] })
             GoBin                   = ''
             WslPackage              = $true
@@ -295,23 +294,16 @@ Describe 'check-all.ps1 판정' {
         $i.status | Should -Be '다름'
         $i.detail | Should -Be '다름: 없음'
         $i.mode | Should -Be 'Link'
-        $script:invoked.Count | Should -Be 3
+        $script:invoked.Count | Should -Be 2
     }
 
     It '거는 방법 칸을 link-config.ps1 -Mode 로 바꾼다' {
         $rows = @(
             [ordered]@{ '설정 파일' = 'a'; '원래 자리' = '~/.a'; '거는 방법' = '링크'; '저장소 정본' = 'config/a' }
             [ordered]@{ '설정 파일' = 'b'; '원래 자리' = '~/.b'; '거는 방법' = '로컬 파일이 include'; '저장소 정본' = 'config/b' }
-            [ordered]@{ '설정 파일' = 'c'; '원래 자리' = '~/.c'; '거는 방법' = '로컬 파일에 정본 값을 합침'; '저장소 정본' = 'config/c' }
         )
         $items = Get-ConfigFileItems -Rows $rows -Facts $script:facts -PcSetupDir $script:pcSetupDir -Invoker { '그대로' }
-        @($items | ForEach-Object { $_.mode }) | Should -Be @('Link', 'GitInclude', 'JsonMerge')
-    }
-
-    It 'Windows Terminal 은 링크가 아니라 로컬 파일에 정본 값을 합친다(JsonMerge)' {
-        $report = Get-ReportFor -Facts $script:facts -Categories 'config-files'
-        (Get-Item1 $report 'config-files/Windows Terminal').mode | Should -Be 'JsonMerge'
-        (Get-Item1 $report 'config-files/nano').mode | Should -Be 'Link'
+        @($items | ForEach-Object { $_.mode }) | Should -Be @('Link', 'GitInclude')
     }
 
     It '모르는 거는 방법은 link-config.ps1 을 부르지 않고 확인 못 함이다' {
@@ -321,14 +313,12 @@ Describe 'check-all.ps1 판정' {
         $items[0].detail | Should -Be '모르는 거는 방법: 복사'
     }
 
-    It 'Windows Terminal 이 없으면 링크를 확인하지 않고 할 일이다' {
-        $script:facts.WindowsTerminalPackaged = $false
-        $script:facts.Winget.Winget = @($script:facts.Winget.Winget | Where-Object { $_ -ne 'Microsoft.WindowsTerminal' })
-        $report = Get-ReportFor -Facts $script:facts -Categories 'config-files'
-        $i = Get-Item1 $report 'config-files/Windows Terminal'
+    It 'nano 가 없으면 설정 파일은 할 일이다' {
+        $script:facts.ScoopApps = @()
+        $report = Get-ReportFor -Facts $script:facts -Categories 'config-files' -LinkLine '다름: 없음'
+        $i = Get-Item1 $report 'config-files/nano'
         $i.status | Should -Be '할 일'
-        $i.detail | Should -Be 'Windows Terminal 설치 뒤 셋업을 다시 실행'
-        @($script:invoked | Where-Object { $_ -match 'WindowsTerminal' }).Count | Should -Be 0
+        $i.detail | Should -Be 'nano 설치 뒤 셋업을 다시 실행'
     }
 
     It '없는 개발툴은 원천별 틀로 만든 설치 안내를 단 할 일이다' -ForEach @(

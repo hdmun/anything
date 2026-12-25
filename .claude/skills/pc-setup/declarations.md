@@ -117,9 +117,8 @@
 | 설정 파일 | 원래 자리 | 거는 방법 | 저장소 정본 |
 |---|---|---|---|
 | git 사용자 설정 | `~/.gitconfig` | 로컬 파일이 include | `config/gitconfig` |
-| Windows Terminal | Windows Terminal 이 읽는 settings.json | 로컬 파일에 정본 값을 합침 | `config/windows-terminal.json` |
 | nano | `~/.nanorc` | 링크 | `config/nanorc` |
 
 - 맞춤: `tools/link-config.ps1` 에 check-all.ps1 출력의 `mode`·`target` 과 정본의 절대 경로를 넘긴다.
-- Windows Terminal 과 nano 는 같은 이름의 개발툴에 의존한다. Windows Terminal 은 설정 창을 닫고 맞춘다.
-- 앱이 스스로 다시 쓰는 설정 파일은 링크로 걸지 않는다. PC 마다 다른 값(`profiles.list` 등)은 정본에 넣지 않는다.
+- nano 는 개발툴 nano 에 의존한다.
+- 앱이 스스로 다시 쓰는 설정 파일은 링크로 걸지 않는다. PC 마다 다른 값은 정본에 넣지 않는다.

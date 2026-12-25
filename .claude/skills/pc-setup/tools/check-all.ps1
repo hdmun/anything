@@ -399,7 +399,7 @@ function Get-SetupFacts {
         $f.RdpFirewallEnabled = [string[]]@(Get-NetFirewallRule -Group '@FirewallAPI.dll,-28752' -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Enabled })
     }
 
-    if (& $need @('apps', 'dev-tools', 'config-files')) {
+    if (& $need @('apps', 'dev-tools')) {
         $f.Winget = Get-WingetFacts
     }
     if (& $need @('apps', 'dev-tools')) {
@@ -436,7 +436,6 @@ function Get-SetupFacts {
         $scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $HOME 'scoop' }
         $f.ScoopApps = [string[]]@(Get-ChildItem -LiteralPath (Join-Path $scoopRoot 'apps') -Directory -ErrorAction SilentlyContinue |
                 Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'current') } | ForEach-Object { $_.Name })
-        $f.WindowsTerminalPackaged = Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState') -PathType Container
     }
     if (& $need @('dev-tools')) {
         $f.PnpmGlobal = [string[]]@()
@@ -684,38 +683,27 @@ function Get-ExternalSkillItems {
 
 function Get-ConfigFileTarget {
     # 원래 자리 칸 → 이 PC 의 절대 경로. 모르면 빈 글.
-    param([string]$Name, [string]$Cell, [hashtable]$Facts)
-    if ($Name -eq 'Windows Terminal') {
-        # winget·Microsoft Store 판(패키지 판)이 읽는 자리
-        if ($Facts.WindowsTerminalPackaged) {
-            return (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json')
-        }
-        return ''
-    }
+    param([string]$Cell)
     if ($Cell -match '^~[/\\]') { return (Join-Path $HOME $Cell.Substring(2)).Replace('/', '\') }
     return ''
 }
 
 # 설정 파일 표의 거는 방법 칸 → link-config.ps1 -Mode
 $script:ConfigFileModes = @{
-    '링크'                     = 'Link'
-    '로컬 파일이 include'      = 'GitInclude'
-    '로컬 파일에 정본 값을 합침' = 'JsonMerge'
+    '링크'                = 'Link'
+    '로컬 파일이 include' = 'GitInclude'
 }
 
 function Get-ConfigFileItems {
     # Invoker: @{ Source; Target; Mode } → link-config.ps1 -Check 출력 한 줄. 테스트에서 바꿔 끼운다.
     param([object[]]$Rows, [hashtable]$Facts, [string]$PcSetupDir, [scriptblock]$Invoker)
-    # 원래 자리가 개발툴 설치에 기대는 설정 파일
-    $devDependency = @{
-        'Windows Terminal' = @{ Source = 'winget'; Hint = 'Microsoft.WindowsTerminal' }
-        'nano'             = @{ Source = 'scoop'; Hint = 'main/nano' }
-    }
+    # 원래 자리가 scoop 개발툴 설치에 기대는 설정 파일 → scoop 앱 이름
+    $scoopDependency = @{ 'nano' = 'nano' }
     $items = foreach ($row in $Rows) {
         $name = $row['설정 파일']
         $mode = $script:ConfigFileModes[$row['거는 방법']]
         $sourcePath = Join-Path $PcSetupDir ($row['저장소 정본'].Replace('/', '\'))
-        $target = Get-ConfigFileTarget -Name $name -Cell $row['원래 자리'] -Facts $Facts
+        $target = Get-ConfigFileTarget -Cell $row['원래 자리']
         if (-not $mode) {
             New-CheckItem -CategoryId 'config-files' -Name $name -Status '확인 못 함' -Detail "모르는 거는 방법: $($row['거는 방법'])" -Extra ([ordered]@{ mode = ''; target = $target })
             continue
@@ -724,11 +712,8 @@ function Get-ConfigFileItems {
         $status = '그대로'
         $detail = ''
         if ($line -ne '그대로') {
-            $dep = $devDependency[$name]
-            $depMissing = $false
-            if ($dep) {
-                $depMissing = if ($dep.Source -eq 'scoop') { $Facts.ScoopApps -notcontains ($dep.Hint -split '/')[-1] } else { (Test-WingetInstalled -Source $dep.Source -Hint $dep.Hint -Facts $Facts) -eq '없음' }
-            }
+            $dep = $scoopDependency[$name]
+            $depMissing = $dep -and $Facts.ScoopApps -notcontains $dep
             $word = ($line -split '[\s:]', 2)[0]
             if ($depMissing) { $status = '할 일'; $detail = "$name 설치 뒤 셋업을 다시 실행" }
             elseif (-not $target) { $status = '확인 못 함'; $detail = '원래 자리를 찾지 못함' }
