@@ -11,7 +11,6 @@
 
 | 개발툴 | 원천 | 원천 힌트 | 범위 | 설치 안내 |
 |---|---|---|---|---|
-| Git LFS | winget | `GitHub.GitLFS` | machine | |
 | GitHub CLI | winget | `GitHub.cli` | machine | |
 | Fork | winget | `Fork.Fork` | user | |
 | TortoiseGit | winget | `TortoiseGit.TortoiseGit` | machine | |
