@@ -375,7 +375,7 @@ function Get-SetupFacts {
         PNPM_HOME     = [Environment]::GetEnvironmentVariable('PNPM_HOME', 'User')
     }
     $f.Commands = @{}
-    foreach ($c in @('nvm', 'node', 'pnpm', 'npx', 'go', 'bun', 'claude', 'agy', 'flutter')) {
+    foreach ($c in @('nvm', 'node', 'pnpm', 'npx', 'go', 'bun', 'claude', 'agy', 'codex', 'flutter')) {
         $f.Commands[$c] = Get-CommandPath $c
     }
 
@@ -764,10 +764,8 @@ function Get-DevToolResult {
             return $todo
         }
         'pnpm' {
-            $ok = $Facts.Commands.pnpm -and ($Facts.PnpmGlobal -contains $hint)
-            if ($ok -and $name -eq 'Codex CLI') {
-                $ok = $Facts.UserEnv.PNPM_HOME -and ($Facts.UserPath -contains (ConvertTo-NormalPath $Facts.UserEnv.PNPM_HOME))
-            }
+            # Codex 는 공식 설치 프로그램(부트스트랩이 쓴다)으로도 설치되므로 명령이 있으면 통과다.
+            $ok = ($Facts.Commands.pnpm -and ($Facts.PnpmGlobal -contains $hint)) -or ($name -eq 'Codex CLI' -and $Facts.Commands.codex)
             if ($ok) { return @('그대로', '') }
             return $todo
         }

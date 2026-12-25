@@ -395,6 +395,17 @@ Describe 'check-all.ps1 판정' {
         $i.detail | Should -Be 'pwsh -NoProfile -File tools/add-user-path.ps1 -Entry C:\claude\bin -Prepend'
     }
 
+    It 'Codex CLI 는 pnpm 목록에 없어도 codex 명령이 있으면 그대로이고, 둘 다 없으면 할 일이다' {
+        $script:facts.PnpmGlobal = @($script:facts.PnpmGlobal | Where-Object { $_ -ne '@openai/codex' })
+        $script:facts.Commands.codex = 'C:\codex\codex.exe'
+        (Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Codex CLI').status | Should -Be '그대로'
+
+        $script:facts.Commands.codex = $null
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/Codex CLI'
+        $i.status | Should -Be '할 일'
+        $i.install | Should -BeExactly 'pnpm add -g @openai/codex'
+    }
+
     It 'WSL 패키지는 있고 VirtualMachinePlatform 이 꺼져 있으면 할 일: 재부팅 이다' {
         $script:facts.VirtualMachinePlatform = $false
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/WSL'
