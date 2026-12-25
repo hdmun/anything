@@ -25,7 +25,7 @@
             RepoRoot                = $repo
             UserPath                = $userPath
             UserEnv                 = @{ ANYTHING_REPO = $repo; PNPM_HOME = 'C:\pnpm' }
-            Commands                = @{ nvm = 'C:\nvm\nvm.exe'; node = 'C:\node\node.exe'; pnpm = 'C:\pnpm\pnpm.exe'; npx = 'C:\node\npx.cmd'; scoop = 'C:\scoop\scoop.ps1'; go = 'C:\go\go.exe'; bun = 'C:\bun\bun.exe'; claude = 'C:\claude\bin\claude.exe'; agy = 'C:\agy\agy.exe'; flutter = 'C:\flutter\bin\flutter.bat' }
+            Commands                = @{ nvm = 'C:\nvm\nvm.exe'; node = 'C:\node\node.exe'; pnpm = 'C:\pnpm\pnpm.exe'; npx = 'C:\node\npx.cmd'; go = 'C:\go\go.exe'; bun = 'C:\bun\bun.exe'; claude = 'C:\claude\bin\claude.exe'; agy = 'C:\agy\agy.exe'; flutter = 'C:\flutter\bin\flutter.bat' }
             Registry                = @{ ExecutionPolicy = 'RemoteSigned'; DeveloperMode = 1; LongPaths = 1; DenyTSConnections = 0; RdpUserAuth = 1; HibernateEnabled = 0; HideFileExt = 0; Hidden = 1; SearchboxTaskbarMode = 1 }
             Power                   = @{ StandbyAc = 0; VideoAc = 900 }
             RdpFirewallEnabled      = @('True', 'True', 'True')
@@ -40,7 +40,6 @@
             PesterCurrentUserVersions = @('6.0.0')
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
-            ScoopApps               = @('git-filter-repo', 'nano')
             PnpmGlobal              = @($decl['dev-tools'] | Where-Object { $_['원천'] -eq 'pnpm' } | ForEach-Object { $_['원천 힌트'] })
             GoBin                   = ''
             WslPackage              = $true
@@ -290,42 +289,32 @@ Describe 'check-all.ps1 판정' {
 
     It '설정 파일은 link-config.ps1 -Check 줄로 정하고, 정본은 pc-setup 기준 절대 경로다' {
         $report = Get-ReportFor -Facts $script:facts -Categories 'config-files' -LinkLine '다름: 없음'
-        $i = Get-Item1 $report 'config-files/nano'
+        $i = Get-Item1 $report 'config-files/git 사용자 설정'
         $i.status | Should -Be '다름'
         $i.detail | Should -Be '다름: 없음'
-        $i.mode | Should -Be 'Link'
-        $script:invoked.Count | Should -Be 2
+        $i.mode | Should -Be 'GitInclude'
+        $script:invoked.Count | Should -Be 1
     }
 
     It '거는 방법 칸을 link-config.ps1 -Mode 로 바꾼다' {
         $rows = @(
-            [ordered]@{ '설정 파일' = 'a'; '원래 자리' = '~/.a'; '거는 방법' = '링크'; '저장소 정본' = 'config/a' }
             [ordered]@{ '설정 파일' = 'b'; '원래 자리' = '~/.b'; '거는 방법' = '로컬 파일이 include'; '저장소 정본' = 'config/b' }
         )
-        $items = Get-ConfigFileItems -Rows $rows -Facts $script:facts -PcSetupDir $script:pcSetupDir -Invoker { '그대로' }
-        @($items | ForEach-Object { $_.mode }) | Should -Be @('Link', 'GitInclude')
+        $items = Get-ConfigFileItems -Rows $rows -PcSetupDir $script:pcSetupDir -Invoker { '그대로' }
+        @($items | ForEach-Object { $_.mode }) | Should -Be @('GitInclude')
     }
 
     It '모르는 거는 방법은 link-config.ps1 을 부르지 않고 확인 못 함이다' {
         $rows = @([ordered]@{ '설정 파일' = 'x'; '원래 자리' = '~/.x'; '거는 방법' = '복사'; '저장소 정본' = 'config/x' })
-        $items = Get-ConfigFileItems -Rows $rows -Facts $script:facts -PcSetupDir $script:pcSetupDir -Invoker { throw 'called' }
+        $items = Get-ConfigFileItems -Rows $rows -PcSetupDir $script:pcSetupDir -Invoker { throw 'called' }
         $items[0].status | Should -Be '확인 못 함'
         $items[0].detail | Should -Be '모르는 거는 방법: 복사'
-    }
-
-    It 'nano 가 없으면 설정 파일은 할 일이다' {
-        $script:facts.ScoopApps = @()
-        $report = Get-ReportFor -Facts $script:facts -Categories 'config-files' -LinkLine '다름: 없음'
-        $i = Get-Item1 $report 'config-files/nano'
-        $i.status | Should -Be '할 일'
-        $i.detail | Should -Be 'nano 설치 뒤 셋업을 다시 실행'
     }
 
     It '없는 개발툴은 원천별 틀로 만든 설치 안내를 단 할 일이다' -ForEach @(
         @{ Source = 'winget'; Hint = 'Fork.Fork'; Scope = 'user'; Note = ''; Guide = 'winget install --id Fork.Fork -e --scope user' }
         @{ Source = 'winget'; Hint = 'Paseo.Paseo'; Scope = ''; Note = ''; Guide = 'winget install --id Paseo.Paseo -e' }
         @{ Source = 'winget msstore'; Hint = 'XP8CBJ40XLBWKX'; Scope = ''; Note = ''; Guide = 'winget install --id XP8CBJ40XLBWKX -e --source msstore' }
-        @{ Source = 'scoop'; Hint = 'main/nano'; Scope = ''; Note = ''; Guide = 'scoop install main/nano' }
         @{ Source = 'pnpm'; Hint = 'opencode-ai'; Scope = ''; Note = ''; Guide = 'pnpm add -g opencode-ai' }
         @{ Source = 'go'; Hint = 'golang.org/x/tools/gopls'; Scope = ''; Note = ''; Guide = 'go install golang.org/x/tools/gopls@latest' }
         @{ Source = 'winget'; Hint = 'Unity.Unity.2022'; Scope = ''; Note = 'Unity Hub 에서 설치해도 된다'; Guide = 'winget install --id Unity.Unity.2022 -e (Unity Hub 에서 설치해도 된다)' }
@@ -347,7 +336,6 @@ Describe 'check-all.ps1 판정' {
         @{ Source = 'winget'; Hint = 'JesseDuffield.lazygit'; Scope = 'user'; Install = 'winget install --id JesseDuffield.lazygit -e --scope user --accept-package-agreements --accept-source-agreements --disable-interactivity' }
         @{ Source = 'winget'; Hint = 'Unity.Unity.2022'; Scope = ''; Install = 'winget install --id Unity.Unity.2022 -e --accept-package-agreements --accept-source-agreements --disable-interactivity' }
         @{ Source = 'winget msstore'; Hint = 'XP8CBJ40XLBWKX'; Scope = ''; Install = 'winget install --id XP8CBJ40XLBWKX -e --source msstore --accept-package-agreements --accept-source-agreements --disable-interactivity' }
-        @{ Source = 'scoop'; Hint = 'main/nano'; Scope = ''; Install = 'scoop install main/nano' }
         @{ Source = 'pnpm'; Hint = 'opencode-ai'; Scope = ''; Install = 'pnpm add -g opencode-ai' }
         @{ Source = 'go'; Hint = 'golang.org/x/tools/gopls'; Scope = ''; Install = 'go install golang.org/x/tools/gopls@latest' }
         @{ Source = '공식 배포'; Hint = 'Bun 공식 설치 스크립트'; Scope = ''; Install = '' }
@@ -385,14 +373,6 @@ Describe 'check-all.ps1 판정' {
         $i.status | Should -Be '할 일'
         $i.install | Should -BeExactly ''
         $i.detail | Should -Match 'Bun 공식 문서'
-    }
-
-    It 'scoop 이 없으면 scoop 개발툴은 설치 명령이 비고, scoop 을 먼저 설치하라는 할 일이다' {
-        $script:facts.Commands.scoop = $null
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'dev-tools') 'dev-tools/nano'
-        $i.status | Should -Be '할 일'
-        $i.detail | Should -BeExactly 'scoop 을 먼저 설치한 뒤 scoop install main/nano'
-        $i.install | Should -BeExactly ''
     }
 
     It '설치된 개발툴은 설치 명령이 비어 있다' {

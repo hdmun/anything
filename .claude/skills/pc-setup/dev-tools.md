@@ -18,7 +18,6 @@
 | lazygit | winget | `JesseDuffield.lazygit` | user | |
 | WinMerge | winget | `WinMerge.WinMerge` | machine | |
 | Gitleaks | winget | `Gitleaks.Gitleaks` | user | |
-| git-filter-repo | scoop | `main/git-filter-repo` | | |
 | GitHub Desktop | winget | `GitHub.GitHubDesktop` | | |
 
 ## 셸·터미널·작은 도구
@@ -26,7 +25,6 @@
 | 개발툴 | 원천 | 원천 힌트 | 범위 | 설치 안내 |
 |---|---|---|---|---|
 | Windows Terminal | winget | `Microsoft.WindowsTerminal` | user | |
-| nano | scoop | `main/nano` | | |
 | Sysinternals Handle | winget | `Microsoft.Sysinternals.Handle` | user | |
 
 ## IDE·편집기

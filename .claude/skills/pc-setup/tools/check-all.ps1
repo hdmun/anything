@@ -375,7 +375,7 @@ function Get-SetupFacts {
         PNPM_HOME     = [Environment]::GetEnvironmentVariable('PNPM_HOME', 'User')
     }
     $f.Commands = @{}
-    foreach ($c in @('nvm', 'node', 'pnpm', 'npx', 'scoop', 'go', 'bun', 'claude', 'agy', 'flutter')) {
+    foreach ($c in @('nvm', 'node', 'pnpm', 'npx', 'go', 'bun', 'claude', 'agy', 'flutter')) {
         $f.Commands[$c] = Get-CommandPath $c
     }
 
@@ -431,11 +431,6 @@ function Get-SetupFacts {
         $repos = [string[]]@($Declarations['external-skills'] | Where-Object { $_['방법'] -eq 'npx' } | ForEach-Object { $_['저장소'] } | Select-Object -Unique)
         $f.Npx = Get-NpxSkillFacts -Repos $repos
         $f.ClaudePlugins = Get-ClaudePluginFacts -Folders (Get-ClaudeFolders)
-    }
-    if (& $need @('dev-tools', 'config-files')) {
-        $scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $HOME 'scoop' }
-        $f.ScoopApps = [string[]]@(Get-ChildItem -LiteralPath (Join-Path $scoopRoot 'apps') -Directory -ErrorAction SilentlyContinue |
-                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'current') } | ForEach-Object { $_.Name })
     }
     if (& $need @('dev-tools')) {
         $f.PnpmGlobal = [string[]]@()
@@ -690,15 +685,12 @@ function Get-ConfigFileTarget {
 
 # 설정 파일 표의 거는 방법 칸 → link-config.ps1 -Mode
 $script:ConfigFileModes = @{
-    '링크'                = 'Link'
     '로컬 파일이 include' = 'GitInclude'
 }
 
 function Get-ConfigFileItems {
     # Invoker: @{ Source; Target; Mode } → link-config.ps1 -Check 출력 한 줄. 테스트에서 바꿔 끼운다.
-    param([object[]]$Rows, [hashtable]$Facts, [string]$PcSetupDir, [scriptblock]$Invoker)
-    # 원래 자리가 scoop 개발툴 설치에 기대는 설정 파일 → scoop 앱 이름
-    $scoopDependency = @{ 'nano' = 'nano' }
+    param([object[]]$Rows, [string]$PcSetupDir, [scriptblock]$Invoker)
     $items = foreach ($row in $Rows) {
         $name = $row['설정 파일']
         $mode = $script:ConfigFileModes[$row['거는 방법']]
@@ -712,11 +704,8 @@ function Get-ConfigFileItems {
         $status = '그대로'
         $detail = ''
         if ($line -ne '그대로') {
-            $dep = $scoopDependency[$name]
-            $depMissing = $dep -and $Facts.ScoopApps -notcontains $dep
             $word = ($line -split '[\s:]', 2)[0]
-            if ($depMissing) { $status = '할 일'; $detail = "$name 설치 뒤 셋업을 다시 실행" }
-            elseif (-not $target) { $status = '확인 못 함'; $detail = '원래 자리를 찾지 못함' }
+            if (-not $target) { $status = '확인 못 함'; $detail = '원래 자리를 찾지 못함' }
             elseif ($word -eq '다름') { $status = '다름'; $detail = $line }
             elseif ($word -eq '실패') { $status = '실패'; $detail = $line }
             else { $status = '확인 못 함'; $detail = 'link-config.ps1 출력을 읽지 못함' }
@@ -732,7 +721,6 @@ function Get-DevToolGuide {
     $cmd = switch ($Source) {
         'winget' { if ($Scope) { "winget install --id $Hint -e --scope $Scope" } else { "winget install --id $Hint -e" } }
         'winget msstore' { "winget install --id $Hint -e --source msstore" }
-        'scoop' { "scoop install $Hint" }
         'pnpm' { "pnpm add -g $Hint" }
         'go' { "go install $Hint@latest" }
         default { $null }
@@ -749,7 +737,6 @@ function Get-DevToolInstall {
     switch ($Source) {
         'winget' { if ($Scope) { return "winget install --id $Hint -e --scope $Scope $agree" }; return "winget install --id $Hint -e $agree" }
         'winget msstore' { return "winget install --id $Hint -e --source msstore $agree" }
-        'scoop' { return "scoop install $Hint" }
         'pnpm' { return "pnpm add -g $Hint" }
         'go' { return "go install $Hint@latest" }
     }
@@ -774,11 +761,6 @@ function Get-DevToolResult {
                 if (Test-Has $Facts.UnityEditors { $_.StartsWith("$line.") }) { return @('그대로', '') }
             }
             if ($r -eq '확인 못 함') { return @('확인 못 함', 'winget 목록을 읽지 못함') }
-            return $todo
-        }
-        'scoop' {
-            if ($Facts.Commands.scoop -and ($Facts.ScoopApps -contains ($hint -split '/')[-1])) { return @('그대로', '') }
-            if (-not $Facts.Commands.scoop) { return @('할 일', "scoop 을 먼저 설치한 뒤 $guide", '') }
             return $todo
         }
         'pnpm' {
@@ -946,7 +928,7 @@ function Get-CheckReport {
             'windows-settings' { Get-WindowsSettingItems -Rows $rows -Facts $Facts }
             'apps' { Get-AppItems -Rows $rows -Facts $Facts }
             'external-skills' { Get-ExternalSkillItems -Rows $rows -Facts $Facts }
-            'config-files' { Get-ConfigFileItems -Rows $rows -Facts $Facts -PcSetupDir $PcSetupDir -Invoker $LinkConfigInvoker }
+            'config-files' { Get-ConfigFileItems -Rows $rows -PcSetupDir $PcSetupDir -Invoker $LinkConfigInvoker }
             'dev-tools' { Get-DevToolItems -Rows $rows -Facts $Facts }
         }
         foreach ($item in @($items)) {

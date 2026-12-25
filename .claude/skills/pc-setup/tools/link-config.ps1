@@ -1,6 +1,5 @@
 ﻿# 설정 파일을 저장소 정본에 연결하는 단독 스크립트.
-# 사용: pwsh -NoProfile -File link-config.ps1 -Source <정본 파일> -Target <원래 자리> -Mode Link|GitInclude [-Check]
-#   Link       : Target 에 Source 를 가리키는 심볼릭 링크가 있게 한다. 내용이 다른 기존 파일은 <Target>.bak-<yyyyMMdd-HHmmss> 로 백업한다.
+# 사용: pwsh -NoProfile -File link-config.ps1 -Source <정본 파일> -Target <원래 자리> -Mode GitInclude [-Check]
 #   GitInclude : Target(로컬 gitconfig) 맨 위 [include] 에 Source 를 불러오는 path 줄이 있게 한다.
 # 표준 출력에 한 줄(그대로 | 다름: … | 바꿈: … | 실패: …)을 쓰고, 실패면 종료 코드 1, 나머지는 0 이다.
 param(
@@ -9,32 +8,6 @@ param(
     [string]$Mode,
     [switch]$Check
 )
-
-function Get-BackupStamp {
-    (Get-Date).ToString('yyyyMMdd-HHmmss')
-}
-
-function New-SymbolicLink {
-    param(
-        [string]$Path,
-        [string]$Target
-    )
-    New-Item -ItemType SymbolicLink -Path $Path -Target $Target -Force -ErrorAction Stop | Out-Null
-}
-
-function Test-DeveloperMode {
-    # HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock 의 AllowDevelopmentWithoutDevLicense 가 1 이면 $true
-    try {
-        $regPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
-        if (-not (Test-Path -LiteralPath $regPath)) {
-            return $false
-        }
-        $val = (Get-ItemProperty -LiteralPath $regPath -Name 'AllowDevelopmentWithoutDevLicense' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
-        return ($val -eq 1)
-    } catch {
-        return $false
-    }
-}
 
 function Resolve-SetupFullPath {
     param([Parameter(Mandatory)][string]$Path)
@@ -73,109 +46,6 @@ function Get-SourceKey {
     $parts = @($Source -split '[/\\]' | Where-Object { $_ -ne '' })
     $take = [Math]::Min(3, $parts.Count)
     return ($parts[($parts.Count - $take)..($parts.Count - 1)] -join '/')
-}
-
-function New-LinkWithFallback {
-    param(
-        [string]$Path,
-        [string]$Target
-    )
-    try {
-        New-SymbolicLink -Path $Path -Target $Target
-        return @{ Status = '바꿈'; Detail = '링크 만듦' }
-    } catch {
-        if (-not (Test-DeveloperMode)) {
-            return @{ Status = '실패'; Detail = 'Developer Mode 꺼짐' }
-        }
-        return @{ Status = '실패'; Detail = "링크를 만들지 못했다: $($_.Exception.Message)" }
-    }
-}
-
-function Test-SameFileBytes {
-    param(
-        [string]$PathA,
-        [string]$PathB
-    )
-    $bytesA = [System.IO.File]::ReadAllBytes($PathA)
-    $bytesB = [System.IO.File]::ReadAllBytes($PathB)
-    if ($bytesA.Length -ne $bytesB.Length) {
-        return $false
-    }
-    for ($i = 0; $i -lt $bytesA.Length; $i++) {
-        if ($bytesA[$i] -ne $bytesB[$i]) {
-            return $false
-        }
-    }
-    return $true
-}
-
-function Invoke-LinkFile {
-    # Destination 에 Source 를 가리키는 symlink 가 있게 한다 → @{ Status; Detail }
-    param(
-        [Parameter(Mandatory)][string]$Destination,   # 펼친 원래 자리 전체 경로
-        [Parameter(Mandatory)][string]$Source,        # 저장소 정본 전체 경로
-        [bool]$Check
-    )
-
-    $destPath = Resolve-SetupFullPath -Path $Destination
-    $sourceFull = Resolve-SetupFullPath -Path $Source
-    $parentDir = Split-Path -Parent $destPath
-
-    $destItem = Get-Item -LiteralPath $destPath -Force -ErrorAction SilentlyContinue
-
-    if ($null -eq $destItem) {
-        if ($Check) {
-            return @{ Status = '다름'; Detail = '없음' }
-        }
-        if (-not [string]::IsNullOrEmpty($parentDir) -and -not (Test-Path -LiteralPath $parentDir -PathType Container)) {
-            New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
-        }
-        return New-LinkWithFallback -Path $destPath -Target $sourceFull
-    }
-
-    if ($destItem.LinkType -eq 'SymbolicLink') {
-        $rawTarget = @($destItem.Target)[0]
-        $resolvedTarget = $null
-        if (-not [string]::IsNullOrEmpty($rawTarget)) {
-            if ([System.IO.Path]::IsPathRooted($rawTarget)) {
-                $resolvedTarget = [System.IO.Path]::GetFullPath($rawTarget)
-            } else {
-                $resolvedTarget = [System.IO.Path]::GetFullPath((Join-Path $parentDir $rawTarget))
-            }
-        }
-
-        if (($null -ne $resolvedTarget) -and ($resolvedTarget -ieq $sourceFull) -and (Test-Path -LiteralPath $resolvedTarget)) {
-            return @{ Status = '그대로'; Detail = '' }
-        }
-
-        if ($Check) {
-            return @{ Status = '다름'; Detail = '다른 곳을 가리키는 링크' }
-        }
-        Remove-Item -LiteralPath $destPath -Force
-        return New-LinkWithFallback -Path $destPath -Target $sourceFull
-    }
-
-    if ($destItem.PSIsContainer) {
-        return @{ Status = '실패'; Detail = '링크 자리에 폴더가 있다' }
-    }
-
-    if ($Check) {
-        return @{ Status = '다름'; Detail = '일반 파일' }
-    }
-
-    if (Test-SameFileBytes -PathA $destPath -PathB $sourceFull) {
-        Remove-Item -LiteralPath $destPath -Force
-        return New-LinkWithFallback -Path $destPath -Target $sourceFull
-    }
-
-    $stamp = Get-BackupStamp
-    $backupPath = "${destPath}.bak-${stamp}"
-    Move-Item -LiteralPath $destPath -Destination $backupPath -Force
-    $linkResult = New-LinkWithFallback -Path $destPath -Target $sourceFull
-    if ($linkResult.Status -eq '실패') {
-        return $linkResult
-    }
-    return @{ Status = '바꿈'; Detail = "링크 만듦 (백업: $backupPath)" }
 }
 
 function Invoke-GitIncludeFile {
@@ -285,8 +155,8 @@ function Invoke-Main {
                 return (& $fail "$($pair[0]) 가 없다")
             }
         }
-        if ($Mode -notin @('Link', 'GitInclude')) {
-            return (& $fail 'Mode 는 Link, GitInclude 가운데 하나다')
+        if ($Mode -ne 'GitInclude') {
+            return (& $fail 'Mode 는 GitInclude 만 쓴다')
         }
 
         $sourceFull = Resolve-SetupFullPath -Path $Source
@@ -295,11 +165,7 @@ function Invoke-Main {
         }
         $destination = Expand-SetupPath -Path $Target
 
-        if ($Mode -eq 'Link') {
-            $result = Invoke-LinkFile -Destination $destination -Source $sourceFull -Check $Check.IsPresent
-        } else {
-            $result = Invoke-GitIncludeFile -Destination $destination -Source $sourceFull -SourceKey (Get-SourceKey $sourceFull) -Check $Check.IsPresent
-        }
+        $result = Invoke-GitIncludeFile -Destination $destination -Source $sourceFull -SourceKey (Get-SourceKey $sourceFull) -Check $Check.IsPresent
     } catch {
         return (& $fail $_.Exception.Message)
     }

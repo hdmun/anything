@@ -41,8 +41,8 @@ Windows 11 집 PC 를 저장소의 선언대로 맞추는 셋업 스킬이다. �
 | 저장한 선택 되돌리기 | "셋업해. VS Code 다시 묻기" |
 
 - 이 PC 의 선택은 `~/.config/pc-setup/choices.json` 에 저장된다.
-- 앱 업그레이드는 셋업이 하지 않는다. `winget upgrade`, `scoop update`, `pnpm update -g` 등으로 직접 한다.
-- 셋업 폴더가 `pc-setup/` 에서 이곳으로 옮겨져, 그 전에 셋업한 PC 는 `~/.gitconfig` 의 include 와 `~/.nanorc` 링크가 끊긴다. 셋업을 한 번 다시 돌리면 고쳐진다.
+- 앱 업그레이드는 셋업이 하지 않는다. `winget upgrade`, `pnpm update -g` 등으로 직접 한다.
+- 셋업 폴더가 `pc-setup/` 에서 이곳으로 옮겨져, 그 전에 셋업한 PC 는 `~/.gitconfig` 의 include 가 끊긴다. 셋업을 한 번 다시 돌리면 고쳐진다.
 
 ## 손으로 할 일
 
