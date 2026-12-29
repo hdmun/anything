@@ -43,6 +43,8 @@ Windows 11 집 PC 를 저장소의 선언대로 맞추는 셋업 스킬이다. �
 - 이 PC 의 선택은 `~/.config/pc-setup/choices.json` 에 저장된다.
 - 앱 업그레이드는 셋업이 하지 않는다. `winget upgrade` 등으로 직접 한다.
 - 셋업 폴더가 `pc-setup/` 에서 이곳으로 옮겨져, 그 전에 셋업한 PC 는 `~/.gitconfig` 의 include 가 끊긴다. 셋업을 한 번 다시 돌리면 고쳐진다.
+- 셋업은 선언에서 빠진 스킬을 지우지 않는다. 옛 선언으로 mattpocock skills 전체를 설치한 PC 에서는 `npx skills list -g` 로 보고 `npx skills remove -g <이름> ...` 로 직접 지운다. 서브 계정 창에서는 `CLAUDE_CONFIG_DIR` 를 먼저 뺀다. 서브 Claude 폴더의 `skills/<이름>` 링크는 남으므로 함께 지운다.
+- pstack 은 플러그인에서 npx 설치로 바뀌었다. 끝 요약에 `pstack@cursor-plugins` 제거가 나오면 그 Claude 폴더에서 플러그인을 지운다.
 
 ## 손으로 할 일
 

@@ -9,16 +9,22 @@
         $wingetIds = @($decl['apps'] + $decl['dev-tools'] | Where-Object { $_['원천'] -eq 'winget' } | ForEach-Object { $_['원천 힌트'] })
         $msstoreIds = @($decl['apps'] | Where-Object { $_['원천'] -eq 'winget msstore' } | ForEach-Object { $_['원천 힌트'] })
         $repo = Get-RepoRoot -PcSetupDir $PcSetupDir
-        $skillNames = @('alpha', 'beta')
+        # '전체' 줄의 저장소는 alpha·beta 를 낸다고 본다.
+        $agentsRoot = 'C:\home\.agents\skills'
+        $repos = @{}
+        $links = @{}
         $installed = @(foreach ($r in @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'npx' })) {
-                foreach ($n in $skillNames) {
-                    [pscustomobject]@{ name = $n; source = $r['저장소']; agents = @('Claude Code', 'Codex', 'Antigravity CLI') }
+                if (Test-AllSkills $r) {
+                    $names = @('alpha', 'beta')
+                    $repos[$r['저장소']] = @{ Ok = $true; Reason = ''; Names = $names }
+                } else {
+                    $names = Get-DeclaredSkillNames $r
+                }
+                foreach ($n in $names) {
+                    $links[$n] = "$agentsRoot\$n"
+                    [pscustomobject]@{ name = $n; path = "$agentsRoot\$n"; source = $r['저장소']; agents = @('Claude Code', 'Codex', 'Antigravity CLI') }
                 }
             })
-        $repos = @{}
-        foreach ($r in @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'npx' })) {
-            $repos[$r['저장소']] = @{ Ok = $true; Reason = ''; Names = $skillNames }
-        }
         $plugins = @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'Claude 플러그인' } | ForEach-Object { @{ Id = $_['플러그인']; Scope = 'user'; Repository = '' } })
         $userPath = @('C:\claude\bin', 'C:\agy')
         return @{
@@ -40,6 +46,8 @@
             PesterCurrentUserVersions = @('6.0.0')
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
+            SkillFolders            = @(@{ Label = '~/.claude-sub'; Path = 'C:\home\.claude-sub\skills'; Links = $links })
+            AgentsSkillsRoot        = $agentsRoot
         }
     }
 
@@ -254,17 +262,55 @@ Describe 'check-all.ps1 판정' {
         $i.todo | Should -Contain '옛 Git 정리(PATH 항목·폴더)'
     }
 
-    It 'npx 스킬 하나에 에이전트가 빠지면 다름이고, 빠진 스킬 이름을 적는다' {
-        $script:facts.Npx.Installed = @($script:facts.Npx.Installed | Where-Object { -not ($_.name -eq 'beta' -and $_.source -eq 'mattpocock/skills') }) + @(
-            [pscustomobject]@{ name = 'beta'; source = 'mattpocock/skills'; agents = @('Claude Code') })
+    It 'npx 스킬이 없거나, Claude Code 에 없거나, ~/.agents/skills 밖에 있거나, 다른 저장소 것이면 다름이고 이름을 적는다' {
+        $mine = @{}
+        foreach ($e in @($script:facts.Npx.Installed | Where-Object { $_.source -eq 'mattpocock/skills' })) { $mine[$e.name] = $e }
+        $script:facts.Npx.Installed = @($script:facts.Npx.Installed | Where-Object { $_ -ne $mine['grilling'] })
+        $mine['grill-me'].agents = @('Codex', 'Antigravity CLI')
+        $mine['research'].path = 'C:\home\.claude\skills\research'
+        $mine['prototype'].source = 'someone/else'
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/mattpocock skills'
         $i.status | Should -Be '다름'
-        $i.detail | Should -Be '맞지 않는 스킬 1개: beta'
+        $i.detail | Should -Be '맞지 않는 스킬 4개: grill-me, grilling, prototype, research'
+    }
+
+    It 'Codex·agy 폴더가 없어 목록에 그 에이전트가 나오지 않아도 ~/.agents/skills 에 있으면 그대로다' {
+        foreach ($e in @($script:facts.Npx.Installed | Where-Object { $_.source -in @('mattpocock/skills', 'backnotprop/pstack') })) { $e.agents = @('Claude Code') }
+        $report = Get-ReportFor -Facts $script:facts -Categories 'external-skills'
+        (Get-Item1 $report 'external-skills/mattpocock skills').status | Should -Be '그대로'
+        (Get-Item1 $report 'external-skills/pstack').status | Should -Be '그대로'
+    }
+
+    It 'Codex 가 없는 npx 줄은 목록의 에이전트 이름으로 확인한다' {
+        @($script:facts.Npx.Installed | Where-Object { $_.source -eq 'epoko77-ai/im-not-ai' })[0].agents = @('Antigravity')
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/im-not-ai (Antigravity)'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Be '맞지 않는 스킬 1개: alpha'
+    }
+
+    It '서브 Claude 폴더에 연결이 없거나 다른 것이 있으면 다름이고 폴더와 이름을 적는다' {
+        $script:facts.SkillFolders[0].Links.Remove('grilling')
+        $script:facts.SkillFolders[0].Links['wayfinder'] = ''
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/mattpocock skills'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Be '~/.claude-sub 에 연결 안 된 스킬 1개: grilling / ~/.claude-sub 에 이름이 같은 다른 스킬 1개: wayfinder'
+    }
+
+    It '서브 Claude 폴더가 없는 PC 도 그대로다' {
+        $script:facts.SkillFolders = @()
+        (Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/pstack').status | Should -Be '그대로'
+    }
+
+    It 'npx 줄의 플러그인 칸에 적은 플러그인이 있으면 제거 할 일을 붙인다' {
+        $script:facts.ClaudePlugins[0].Plugins += @{ Id = 'pstack@cursor-plugins'; Scope = 'user'; Repository = '' }
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/pstack'
+        $i.status | Should -Be '그대로'
+        $i.todo | Should -Be @('~/.claude 의 pstack@cursor-plugins 플러그인 제거 (스킬이 두 번 로드됨)')
     }
 
     It '스킬 목록을 받지 못하면 확인 못 함이다' {
-        $script:facts.Npx.Repos['mattpocock/skills'] = @{ Ok = $false; Reason = '시간 초과 (180초)'; Names = @() }
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/mattpocock skills'
+        $script:facts.Npx.Repos['backnotprop/pstack'] = @{ Ok = $false; Reason = '시간 초과 (180초)'; Names = @() }
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/pstack'
         $i.status | Should -Be '확인 못 함'
         $i.detail | Should -Be '시간 초과 (180초)'
     }
@@ -278,14 +324,14 @@ Describe 'check-all.ps1 판정' {
     It 'Claude 플러그인이 없는 폴더가 있고 claude 명령도 없으면 할 일이다' {
         $script:facts.ClaudePlugins = @(@{ Label = '~/.claude'; Plugins = @() })
         $script:facts.Commands.claude = $null
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/pstack'
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/fluent-korean'
         $i.status | Should -Be '할 일'
         $i.detail | Should -Be 'Claude Code 설치 뒤 셋업을 다시 실행'
     }
 
     It 'Claude 플러그인이 project 범위로만 있으면 다름이고 그 폴더를 적는다' {
-        $script:facts.ClaudePlugins += @{ Label = '~/.claude-sub'; Plugins = @(@{ Id = 'pstack@cursor-plugins'; Scope = 'project'; Repository = '' }) }
-        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/pstack'
+        $script:facts.ClaudePlugins += @{ Label = '~/.claude-sub'; Plugins = @(@{ Id = 'fluent-korean@fluent-korean'; Scope = 'project'; Repository = '' }) }
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/fluent-korean'
         $i.status | Should -Be '다름'
         $i.detail | Should -Be '설치 안 된 Claude 폴더: ~/.claude-sub'
     }
@@ -389,6 +435,58 @@ Describe 'check-all.ps1 skills 목록 읽기' {
     It 'npx 가 없거나 시간을 넘기면 정해진 까닭을 낸다' {
         (ConvertFrom-SkillsListOutput -Result @{ NotFound = $true; TimedOut = $false }).Reason | Should -Be 'npx 없음'
         (ConvertFrom-SkillsListOutput -Result @{ NotFound = $false; TimedOut = $true }).Reason | Should -Match '^시간 초과'
+    }
+}
+
+Describe 'check-all.ps1 외부 스킬 사실 수집' {
+    It 'skills CLI 는 CLAUDE_CONFIG_DIR 를 빼고 부른다' {
+        Mock Invoke-External { @{ ExitCode = 0; Output = '[]'; TimedOut = $false; NotFound = $false } }
+        Invoke-SkillsCli -Arguments @('list', '-g') | Out-Null
+        Should -Invoke Invoke-External -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'npx' -and ($Arguments -join ' ') -eq '-y skills list -g' -and $RemoveEnv -contains 'CLAUDE_CONFIG_DIR' }
+    }
+
+    It 'Invoke-External 은 RemoveEnv 의 환경 변수만 자식에게서 뺀다' {
+        $env:PC_SETUP_TEST_GONE = 'gone'
+        $env:PC_SETUP_TEST_KEPT = 'kept'
+        try {
+            $r = Invoke-External -FilePath 'pwsh' -Arguments @('-NoProfile', '-Command', '"[$env:PC_SETUP_TEST_GONE][$env:PC_SETUP_TEST_KEPT]"') -RemoveEnv @('PC_SETUP_TEST_GONE')
+            $r.Output.Trim() | Should -Be '[][kept]'
+            $env:PC_SETUP_TEST_GONE | Should -Be 'gone'
+        } finally {
+            Remove-Item Env:PC_SETUP_TEST_GONE, Env:PC_SETUP_TEST_KEPT -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "저장소의 스킬 목록은 '전체' 줄만 받는다" {
+        Mock Get-NpxSkillFacts { @{ Ok = $true; Installed = @(); Repos = @{} } }
+        Mock Get-ClaudeFolders { , @() }
+        $rows = @(
+            [ordered]@{ '방법' = 'npx'; '저장소' = 'a/all'; '스킬' = '전체' }
+            [ordered]@{ '방법' = 'npx'; '저장소' = 'a/some'; '스킬' = 'x, y' }
+            [ordered]@{ '방법' = 'Claude 플러그인'; '저장소' = 'a/plugin'; '스킬' = '' }
+        )
+        Get-ExternalSkillFacts -Rows $rows | Out-Null
+        Should -Invoke Get-NpxSkillFacts -Times 1 -Exactly -ParameterFilter { ($Repos -join ',') -eq 'a/all' }
+    }
+
+    It '서브 폴더의 링크는 끝 대상까지 따라가고, ~/.claude 와 skills 전체가 링크인 폴더는 뺀다' {
+        $root = Join-Path (Get-Item -LiteralPath 'TestDrive:/').FullName 'links'
+        $store = Join-Path $root '.agents\skills'
+        foreach ($p in @("$store\direct", "$store\chained", "$root\.claude\skills", "$root\.claude-a\skills\real", "$root\.claude-b", "$root\.claude-c")) {
+            New-Item -ItemType Directory -Path $p -Force | Out-Null
+        }
+        New-Item -ItemType Junction -Path "$root\.claude\skills\chained" -Target "$store\chained" | Out-Null
+        New-Item -ItemType Junction -Path "$root\.claude-a\skills\direct" -Target "$store\direct" | Out-Null
+        New-Item -ItemType Junction -Path "$root\.claude-a\skills\chained" -Target "$root\.claude\skills\chained" | Out-Null
+        New-Item -ItemType Junction -Path "$root\.claude-b\skills" -Target "$root\.claude\skills" | Out-Null
+
+        $folders = @('.claude', '.claude-a', '.claude-b', '.claude-c' | ForEach-Object { @{ Label = "~/$_"; Path = "$root\$_" } })
+        $facts = Get-SkillFolderFacts -Folders $folders -HomeDir $root
+        @($facts | ForEach-Object { $_.Label }) | Should -Be @('~/.claude-a', '~/.claude-c')
+        $facts[0].Links['direct'] | Should -Be "$store\direct"
+        $facts[0].Links['chained'] | Should -Be "$store\chained"
+        $facts[0].Links['real'] | Should -Be ''
+        $facts[1].Links.Count | Should -Be 0
     }
 }
 

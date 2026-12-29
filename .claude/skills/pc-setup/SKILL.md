@@ -18,9 +18,10 @@ argument-hint: "[확인]"
 1. **승인받은 항목만 바꾼다.** 승인은 항목 질문의 `맞춤`, `진행`, 승격 스크립트를 보인 뒤의 `실행` 이다. 그 전에는 읽기만 한다. 선택 파일은 `저장` 이라는 답을 받은 뒤에만 쓴다.
 2. **선언에 있는 항목만 다룬다.** 선언에 없는 것은 보지도, 알리지도, 지우지도 않는다.
 3. **PC 만 바꾸고 저장소 파일은 그대로 둔다.** 선언이 틀렸거나 사람이 "모든 PC 에서 빼자"고 하면 끝 요약에 `할 일: 선언 수정 제안: …` 으로 남긴다. 사람이 수정을 요청하면 [AGENTS.md](../../../AGENTS.md) 「작업 공간」을 따른다.
-4. **PATH·설정 파일·선택 파일은 `tools/` 스크립트로만 바꾼다.** `setx`·`mklink` 같은 직접 쓰기는 하지 않는다. 출력 첫 낱말이 결과 말이다.
+4. **PATH·설정 파일·npx 외부 스킬·선택 파일은 `tools/` 스크립트로만 바꾼다.** `setx`·`mklink`·`npx skills` 같은 직접 쓰기는 하지 않는다. 출력 첫 낱말이 결과 말이다.
    - `pwsh -NoProfile -File tools/add-user-path.ps1 -Entry <경로> [-Prepend] [-Check]`
    - `pwsh -NoProfile -File tools/link-config.ps1 -Source <정본> -Target <원래 자리> -Mode GitInclude [-Check]`
+   - `pwsh -NoProfile -File tools/install-skills.ps1 -Name '<외부 스킬>' [-Check]`
    - `pwsh -NoProfile -File tools/set-choice.ps1 -Choice skip|keep|install|none -Id <항목 id>[,<항목 id>...]`
 5. **선언에 적힌 방법을 그대로 쓴다.** 공식 문서에서는 다운로드 URL 과, 선언에 방법이 없는 항목의 방법만 찾는다. 공식 문서는 제작사 도메인, 제작사의 GitHub 저장소, 원천 자체(winget 매니페스트·npm 등)다. 거기서 찾지 못하면 `실패: 방법을 찾지 못함 (<찾아본 곳>)` 으로 두고 다음 항목으로 간다.
 6. **설치된 앱을 업그레이드하지 않고, 재부팅하지 않는다.** 재부팅이 필요하면 `할 일: 재부팅 뒤 셋업을 다시 실행` 이다.

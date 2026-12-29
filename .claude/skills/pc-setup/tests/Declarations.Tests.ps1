@@ -62,7 +62,7 @@ Describe '선언 md 2개' {
     It '<File> 「<Section>」 의 모든 표가 정해진 칸을 쓰며 줄마다 칸 수가 같다' -ForEach @(
         @{ File = 'declarations.md'; Section = 'Windows 설정'; Columns = @('설정', '원하는 상태', '승격', '왜') }
         @{ File = 'declarations.md'; Section = '앱'; Columns = @('앱', '원천', '원천 힌트', '범위', '버전 줄', '승격', '왜') }
-        @{ File = 'declarations.md'; Section = '외부 스킬'; Columns = @('외부 스킬', '저장소', '방법', '에이전트', '플러그인', '왜') }
+        @{ File = 'declarations.md'; Section = '외부 스킬'; Columns = @('외부 스킬', '저장소', '방법', '스킬', '에이전트', '플러그인', '왜') }
         @{ File = 'declarations.md'; Section = '설정 파일'; Columns = @('설정 파일', '원래 자리', '거는 방법', '저장소 정본') }
         @{ File = 'dev-tools.md'; Section = ''; Columns = @('개발툴', '원천', '원천 힌트', '범위', '설치 안내') }
     ) {
@@ -110,6 +110,22 @@ Describe '선언 md 2개' {
             }
         }
         $names.Count | Should -BeGreaterThan 15
+    }
+
+    It 'npx 외부 스킬 줄은 스킬 칸이 있고, 이름을 적은 줄끼리 같은 스킬을 원하지 않는다' {
+        $table = @((Get-MarkdownTables -Path (Join-Path $script:pcSetupDir 'declarations.md')) | Where-Object { $_.Section -ceq '외부 스킬' })[0]
+        $method = [Array]::IndexOf($table.Header, '방법')
+        $skills = [Array]::IndexOf($table.Header, '스킬')
+        $seen = @{}
+        foreach ($row in @($table.Rows | Where-Object { $_[$method] -eq 'npx' })) {
+            $row[$skills] | Should -Not -BeNullOrEmpty -Because "$($row[0]) 의 스킬 칸"
+            if ($row[$skills] -eq '전체') { continue }
+            foreach ($name in @($row[$skills] -split ',' | ForEach-Object { $_.Trim() })) {
+                $name | Should -Match '^[a-z0-9][a-z0-9-]*$'
+                $seen.ContainsKey($name) | Should -BeFalse -Because "$name 이 두 번 있다"
+                $seen[$name] = $true
+            }
+        }
     }
 
     It 'declarations.md 의 <App> 절에 설치 파일과 조용한 설치 줄이 있다 (공식 배포 앱의 설치 방법은 선언에 고정한다)' -ForEach @(

@@ -77,19 +77,24 @@
 
 ## 외부 스킬
 
-| 외부 스킬 | 저장소 | 방법 | 에이전트 | 플러그인 | 왜 |
-|---|---|---|---|---|---|
-| mattpocock skills | `mattpocock/skills` | npx | Claude Code·Codex·Antigravity CLI | | 세 에이전트가 같이 쓴다 |
-| im-not-ai (Antigravity) | `epoko77-ai/im-not-ai` | npx | Antigravity CLI | | 한국어 윤문. Codex 판은 사람이 설치한다([README.md](README.md)) |
-| im-not-ai (Claude) | `epoko77-ai/im-not-ai` | Claude 플러그인 | Claude Code | `humanize-korean@im-not-ai` | 서브에이전트가 플러그인으로만 들어온다 |
-| fluent-korean | `snflkd/fluent-korean` | Claude 플러그인 | Claude Code | `fluent-korean@fluent-korean` | 출력 스타일 |
-| pstack | `cursor/plugins` | Claude 플러그인 | Claude Code | `pstack@cursor-plugins` | 플러그인으로만 들어온다 |
+| 외부 스킬 | 저장소 | 방법 | 스킬 | 에이전트 | 플러그인 | 왜 |
+|---|---|---|---|---|---|---|
+| mattpocock skills | `mattpocock/skills` | npx | grilling, grill-me, grill-with-docs, wayfinder, domain-modeling, prototype, research, setup-matt-pocock-skills | Claude Code·Codex·Antigravity CLI | | 앞의 넷을 쓰고, 뒤의 넷은 그 본문이 부르거나 안내한다 |
+| im-not-ai (Antigravity) | `epoko77-ai/im-not-ai` | npx | 전체 | Antigravity CLI | | 한국어 윤문. Codex 판은 사람이 설치한다([README.md](README.md)) |
+| im-not-ai (Claude) | `epoko77-ai/im-not-ai` | Claude 플러그인 | | Claude Code | `humanize-korean@im-not-ai` | 서브에이전트가 플러그인으로만 들어온다 |
+| fluent-korean | `snflkd/fluent-korean` | Claude 플러그인 | | Claude Code | `fluent-korean@fluent-korean` | 출력 스타일 |
+| pstack | `backnotprop/pstack` | npx | 전체 | Claude Code·Codex·Antigravity CLI | `pstack@cursor-plugins` | `cursor/plugins` 의 pstack 을 여러 에이전트용으로 고친 판 |
 
 ### npx
 
-- 맞춤: `npx skills add <저장소> -g -a <-a 값 …> -s '*' -y`
-- `-a` 값: Claude Code 는 `claude-code`, Codex 는 `codex`, Antigravity CLI 는 `antigravity` 다.
-- Node 에 의존한다. 서브 계정 폴더마다 다시 돌리지 않는다.
+- 맞춤: `pwsh -NoProfile -File tools/install-skills.ps1 -Name '<외부 스킬>'`. `npx skills` 를 직접 실행하지 않는다.
+- 스킬 칸: 설치할 이름을 쉼표로 적는다. `전체` 는 저장소가 그때 내는 스킬 모두다. 두 줄이 같은 이름의 스킬을 원하지 않게 한다(예: `tdd`·`teach` 는 mattpocock 과 pstack 에 모두 있다).
+- 플러그인 칸: 같은 스킬을 다시 로드하는 Claude 플러그인이다. 설치돼 있으면 제거를 `할 일` 로 알린다.
+- 설치 자리: Codex 가 있는 줄은 `~/.agents/skills` 에 두고, `~/.claude` 와 서브 Claude 폴더에는 그리로 가는 링크를 둔다. Antigravity CLI 는 `~/.agents/skills` 를 직접 읽는다. Antigravity CLI 만 있는 줄은 `-a antigravity` 로 설치한다.
+- 이름이 같은 다른 스킬이 이미 있으면 덮어쓰지 않고 `실패` 다.
+- 이름을 뺀 스킬도 PC 에서 지우지 않는다. 사람이 지운다([README.md](README.md)).
+- Node 에 의존한다.
+- pstack 을 이번에 설치했으면 `할 일: Claude Code 대화에서 /setup-pstack` 을 남긴다.
 
 ### Claude 플러그인
 
@@ -102,9 +107,7 @@
 - 마켓플레이스가 선언한 명령을 받아들이라고 하면 실행하지 않고 `실패: 마켓플레이스 명령 확인 필요` 다.
 - 한 폴더라도 재확인을 통과하지 못하면 `실패: <폴더>: <이유>` 다. 나머지 폴더는 그대로 시도한다.
 - Git 과 개발툴 Claude Code 에 의존한다.
-- 이번에 설치한 폴더마다 아래 명령을 `할 일: <폴더>: <명령>` 으로 남긴다. 사람이 그 폴더로 띄운 Claude Code 대화에서 친다.
-  - fluent-korean: `/output-style fluent-korean:fluent-korean`
-  - pstack: `/pstack:setup-pstack`
+- fluent-korean 을 이번에 설치한 폴더마다 `할 일: <폴더>: /output-style fluent-korean:fluent-korean` 을 남긴다. 사람이 그 폴더로 띄운 Claude Code 대화에서 친다.
 
 ## 설정 파일
 

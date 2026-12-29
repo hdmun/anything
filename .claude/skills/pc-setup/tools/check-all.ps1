@@ -124,7 +124,8 @@ function Invoke-External {
     param(
         [Parameter(Mandatory)][string]$FilePath,
         [string[]]$Arguments = @(),
-        [int]$TimeoutSec = 60
+        [int]$TimeoutSec = 60,
+        [string[]]$RemoveEnv = @()   # 자식에게 넘기지 않을 환경 변수 이름
     )
     $cmd = Get-Command -Name $FilePath -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $cmd) {
@@ -148,6 +149,7 @@ function Invoke-External {
     $psi.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $psi.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
     $psi.Environment['NO_COLOR'] = '1'
+    foreach ($name in $RemoveEnv) { [void]$psi.Environment.Remove($name) }
     $proc = [System.Diagnostics.Process]::Start($psi)
     $proc.StandardInput.Close()
     $outTask = $proc.StandardOutput.ReadToEndAsync()
@@ -324,11 +326,54 @@ function ConvertFrom-SkillsListOutput {
     return @{ Ok = $true; Reason = ''; Names = [string[]]$names }
 }
 
+function Invoke-SkillsCli {
+    # skills CLI 를 부른다. CLAUDE_CONFIG_DIR 가 있으면 CLI 가 ~/.claude 대신 그 폴더를 보므로 빼고 부른다.
+    param([Parameter(Mandatory)][string[]]$Arguments, [int]$TimeoutSec = $script:NpxTimeoutSec)
+    return Invoke-External -FilePath 'npx' -Arguments (@('-y', 'skills') + $Arguments) -TimeoutSec $TimeoutSec -RemoveEnv @('CLAUDE_CONFIG_DIR')
+}
+
+function Get-AgentsSkillsRoot {
+    # Codex·Antigravity CLI 가 함께 읽는 전역 스킬 폴더. Claude 폴더의 스킬은 여기로 가는 링크다.
+    return (Join-Path $HOME '.agents\skills')
+}
+
+function Get-FinalLinkTarget {
+    # 링크(정션·심볼릭 링크)가 끝내 가리키는 경로. 링크가 아니면 빈 글.
+    param([Parameter(Mandatory)][System.IO.FileSystemInfo]$Item)
+    if (-not $Item.LinkType) { return '' }
+    try {
+        $final = $Item.ResolveLinkTarget($true)
+        if ($final) { return (ConvertTo-NormalPath $final.FullName) }
+    } catch { }
+    return (ConvertTo-NormalPath ([string]@($Item.Target)[0]))
+}
+
+function Get-SkillFolderFacts {
+    # 서브 Claude 폴더마다 skills 안의 항목을 읽는다 → @( @{ Label; Path; Links = @{ <이름> = <끝 대상, 링크가 아니면 빈 글> } } )
+    # ~/.claude 는 skills CLI 가 맡으므로 뺀다. skills 폴더 전체가 ~/.claude/skills 로 가는 링크인 폴더도 따로 이을 것이 없어 뺀다.
+    param([object[]]$Folders, [string]$HomeDir = $HOME)
+    $main = Join-Path $HomeDir '.claude'
+    $result = foreach ($f in $Folders) {
+        if ($f.Path -ieq $main) { continue }
+        $dir = Join-Path $f.Path 'skills'
+        $links = @{}
+        $dirItem = Get-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue
+        if ($dirItem) {
+            if ((Get-FinalLinkTarget -Item $dirItem) -ieq (Join-Path $main 'skills')) { continue }
+            foreach ($child in @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue)) {
+                $links[$child.Name] = Get-FinalLinkTarget -Item $child
+            }
+        }
+        @{ Label = $f.Label; Path = $dir; Links = $links }
+    }
+    return , @($result)
+}
+
 function Get-NpxSkillFacts {
-    # 전역 설치 목록과, npx 줄의 저장소마다 스킬 이름 목록 → @{ Ok; Installed = @(...); Repos = @{ <저장소> = @{ Ok; Reason; Names } } }
+    # 전역 설치 목록과, 받은 저장소마다 스킬 이름 목록 → @{ Ok; Installed = @(...); Repos = @{ <저장소> = @{ Ok; Reason; Names } } }
     param([string[]]$Repos)
     $facts = @{ Ok = $false; Installed = @(); Repos = @{} }
-    $list = Invoke-External -FilePath 'npx' -Arguments @('-y', 'skills', 'list', '-g', '--json') -TimeoutSec $script:NpxTimeoutSec
+    $list = Invoke-SkillsCli -Arguments @('list', '-g', '--json')
     if (-not $list.NotFound -and -not $list.TimedOut -and $list.ExitCode -eq 0) {
         try {
             $text = Remove-Ansi $list.Output
@@ -340,10 +385,46 @@ function Get-NpxSkillFacts {
         } catch { }
     }
     foreach ($repo in $Repos) {
-        $r = Invoke-External -FilePath 'npx' -Arguments @('-y', 'skills', 'add', $repo, '-l') -TimeoutSec $script:NpxTimeoutSec
-        $facts.Repos[$repo] = ConvertFrom-SkillsListOutput -Result $r
+        $facts.Repos[$repo] = Get-RepoSkillNames -Repo $repo
     }
     return $facts
+}
+
+function Get-RepoSkillNames {
+    # 저장소가 지금 내는 스킬 이름 목록 → @{ Ok; Reason; Names }. 설치하지 않는다.
+    param([Parameter(Mandatory)][string]$Repo)
+    return ConvertFrom-SkillsListOutput -Result (Invoke-SkillsCli -Arguments @('add', $Repo, '-l'))
+}
+
+function Test-AllSkills {
+    # 스킬 칸이 '전체'(저장소가 그때 내는 스킬 모두)인가
+    param([System.Collections.IDictionary]$Row)
+    return ($Row['스킬'] -eq '전체')
+}
+
+function Get-DeclaredSkillNames {
+    # 스킬 칸에 쉼표로 적은 이름들. '전체' 줄에는 쓰지 않는다.
+    param([System.Collections.IDictionary]$Row)
+    return , [string[]]@(([string]$Row['스킬'] -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Get-RowAgents {
+    param([System.Collections.IDictionary]$Row)
+    return , [string[]]@(([string]$Row['에이전트'] -split '·') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Get-ExternalSkillFacts {
+    # 외부 스킬 줄의 판정에 필요한 사실만 모은다. install-skills.ps1 도 쓴다.
+    # 저장소의 스킬 목록은 '전체' 줄만 받는다. 이름을 적은 줄은 선언이 곧 목록이다.
+    param([object[]]$Rows)
+    $repos = [string[]]@($Rows | Where-Object { $_['방법'] -eq 'npx' -and (Test-AllSkills $_) } | ForEach-Object { $_['저장소'] } | Select-Object -Unique)
+    $folders = Get-ClaudeFolders
+    return @{
+        Npx              = Get-NpxSkillFacts -Repos $repos
+        ClaudePlugins    = Get-ClaudePluginFacts -Folders $folders
+        SkillFolders     = Get-SkillFolderFacts -Folders $folders
+        AgentsSkillsRoot = Get-AgentsSkillsRoot
+    }
 }
 
 function Get-PowerAcIndex {
@@ -429,9 +510,7 @@ function Get-SetupFacts {
         }
     }
     if (& $need @('external-skills')) {
-        $repos = [string[]]@($Declarations['external-skills'] | Where-Object { $_['방법'] -eq 'npx' } | ForEach-Object { $_['저장소'] } | Select-Object -Unique)
-        $f.Npx = Get-NpxSkillFacts -Repos $repos
-        $f.ClaudePlugins = Get-ClaudePluginFacts -Folders (Get-ClaudeFolders)
+        $f += Get-ExternalSkillFacts -Rows $Declarations['external-skills']
     }
     return $f
 }
@@ -589,31 +668,77 @@ function Get-AppItems {
     return , @($items)
 }
 
+function Format-NameList {
+    param([string[]]$Names)
+    return "$(@($Names).Count)개: $((@($Names) | Sort-Object) -join ', ')"
+}
+
+function Get-NpxSkillState {
+    # npx 줄 하나의 판정 → @{ Status; Detail; Names = 있어야 할 스킬; Bad = 설치가 맞지 않는 스킬;
+    #   Unlinked = @( @{ Path; Name } ) 서브 Claude 폴더에 없는 연결 }
+    # 에이전트에 Codex 가 있는 줄은 ~/.agents/skills 에 설치한다. Codex 와 Antigravity CLI 는 그 폴더를 직접 읽으므로 자리로 확인한다.
+    #   (skills list 의 agents 는 그 에이전트의 폴더가 PC 에 있을 때만 이름이 나와, 새 PC 에서는 기준이 되지 못한다)
+    param([System.Collections.IDictionary]$Row, [hashtable]$Facts)
+    $state = @{ Status = '확인 못 함'; Detail = ''; Names = [string[]]@(); Bad = [string[]]@(); Unlinked = @() }
+    $repo = $Row['저장소']
+    $agents = Get-RowAgents $Row
+    if (-not $Facts.Npx.Ok) { $state.Detail = '전역 스킬 목록을 읽지 못함'; return $state }
+    if (Test-AllSkills $Row) {
+        $repoFacts = $Facts.Npx.Repos[$repo]
+        if (-not $repoFacts -or -not $repoFacts.Ok) {
+            $state.Detail = if ($repoFacts) { $repoFacts.Reason } else { '스킬 목록을 받지 못함' }
+            return $state
+        }
+        $state.Names = [string[]]@($repoFacts.Names)
+    } else {
+        $state.Names = Get-DeclaredSkillNames $Row
+        if ($state.Names.Count -eq 0) { $state.Detail = '선언의 스킬 칸이 비었음'; return $state }
+    }
+
+    $shared = $agents -contains 'Codex'
+    $labels = @($agents | Where-Object { -not $shared -or $_ -notin @('Codex', 'Antigravity CLI') })
+    $state.Bad = [string[]]@(foreach ($skill in $state.Names) {
+            $hit = @($Facts.Npx.Installed | Where-Object { $_.name -eq $skill -and $_.source -eq $repo }) | Select-Object -First 1
+            if (-not $hit -or
+                ($shared -and (ConvertTo-NormalPath $hit.path) -ine (Join-Path $Facts.AgentsSkillsRoot $skill)) -or
+                (Test-Has $labels { @($hit.agents) -notcontains $_ })) { $skill }
+        })
+    $parts = @()
+    if ($state.Bad.Count -gt 0) { $parts += "맞지 않는 스킬 $(Format-NameList $state.Bad)" }
+
+    if ($shared -and $agents -contains 'Claude Code') {
+        foreach ($folder in @($Facts.SkillFolders)) {
+            $missing = @($state.Names | Where-Object { -not $folder.Links.ContainsKey($_) })
+            $other = @($state.Names | Where-Object { $folder.Links.ContainsKey($_) -and $folder.Links[$_] -ine (Join-Path $Facts.AgentsSkillsRoot $_) })
+            $state.Unlinked += @($missing | ForEach-Object { @{ Path = $folder.Path; Name = $_ } })
+            if ($missing.Count -gt 0) { $parts += "$($folder.Label) 에 연결 안 된 스킬 $(Format-NameList $missing)" }
+            if ($other.Count -gt 0) { $parts += "$($folder.Label) 에 이름이 같은 다른 스킬 $(Format-NameList $other)" }
+        }
+    }
+    $state.Status = if ($parts.Count -gt 0) { '다름' } else { '그대로' }
+    $state.Detail = $parts -join ' / '
+    return $state
+}
+
 function Get-ExternalSkillItems {
     param([object[]]$Rows, [hashtable]$Facts)
     $items = foreach ($row in $Rows) {
         $repo = $row['저장소']
-        $agents = @($row['에이전트'] -split '·' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $agents = Get-RowAgents $row
         $status = '그대로'
         $detail = ''
         $todo = @()
         switch ($row['방법']) {
             'npx' {
-                $repoFacts = $Facts.Npx.Repos[$repo]
-                if (-not $Facts.Npx.Ok) { $status = '확인 못 함'; $detail = '전역 스킬 목록을 읽지 못함' }
-                elseif (-not $repoFacts -or -not $repoFacts.Ok) { $status = '확인 못 함'; $detail = $(if ($repoFacts) { $repoFacts.Reason } else { '스킬 목록을 받지 못함' }) }
-                else {
-                    $bad = @(foreach ($skill in $repoFacts.Names) {
-                            $hit = @($Facts.Npx.Installed | Where-Object { $_.name -eq $skill -and $_.source -eq $repo }) | Select-Object -First 1
-                            if (-not $hit -or (Test-Has $agents { @($hit.agents) -notcontains $_ })) { $skill }
-                        })
-                    if ($bad.Count -gt 0) { $status = '다름'; $detail = "맞지 않는 스킬 $($bad.Count)개: $((@($bad) | Sort-Object) -join ', ')" }
-                }
+                $state = Get-NpxSkillState -Row $row -Facts $Facts
+                $status = $state.Status
+                $detail = $state.Detail
                 if ($agents -contains 'Claude Code') {
                     $pattern = 'github\.com[/:]' + [regex]::Escape($repo) + '(\.git)?/?$'
                     foreach ($folder in @($Facts.ClaudePlugins)) {
                         foreach ($p in @($folder.Plugins)) {
-                            if ($p.Repository -and ($p.Repository -eq $repo -or $p.Repository -match $pattern)) {
+                            # npx 줄의 플러그인 칸은 같은 스킬을 다시 로드하는 플러그인이다.
+                            if (($row['플러그인'] -and $p.Id -eq $row['플러그인']) -or ($p.Repository -and ($p.Repository -eq $repo -or $p.Repository -match $pattern))) {
                                 $todo += "$($folder.Label) 의 $($p.Id) 플러그인 제거 (스킬이 두 번 로드됨)"
                             }
                         }
