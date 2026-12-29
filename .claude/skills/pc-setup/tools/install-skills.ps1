@@ -18,6 +18,7 @@ $script:InstallTimeoutSec = 600
 
 function Get-SkillsAgentArgs {
     # 에이전트 칸 → skills CLI 의 -a 값. Codex 가 있으면 ~/.agents/skills 에 설치되고 Antigravity CLI 는 그 폴더를 직접 읽어 따로 넘기지 않는다.
+    # Codex 가 없으면 antigravity 로 넘겨 ~/.gemini/config/skills 에 설치한다. antigravity-cli 는 ~/.agents/skills 에 설치되어 Codex 도 읽게 되므로 쓰지 않는다.
     param([Parameter(Mandatory)][string[]]$Agents)
     $ids = foreach ($a in $Agents) {
         switch ($a) {

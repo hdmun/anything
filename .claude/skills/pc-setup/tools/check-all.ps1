@@ -337,6 +337,18 @@ function Get-AgentsSkillsRoot {
     return (Join-Path $HOME '.agents\skills')
 }
 
+function Get-AntigravitySkillsRoot {
+    # 'skills add -a antigravity' 가 스킬을 두는 전역 폴더. Antigravity 앱과 CLI 가 함께 읽는다.
+    return (Join-Path $HOME '.gemini\config\skills')
+}
+
+function Get-AntigravitySkillNames {
+    # 그 폴더에 실제로 있는 스킬(SKILL.md 가 든 폴더)의 이름 목록.
+    # skills list 는 이름이 같은 스킬이 ~/.agents/skills 에도 있으면 path 에 그 자리만 적으므로 폴더를 직접 본다.
+    $dirs = @(Get-ChildItem -LiteralPath (Get-AntigravitySkillsRoot) -Directory -Force -ErrorAction SilentlyContinue)
+    return , [string[]]@($dirs | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') -PathType Leaf } | ForEach-Object { $_.Name })
+}
+
 function Get-FinalLinkTarget {
     # 링크(정션·심볼릭 링크)가 끝내 가리키는 경로. 링크가 아니면 빈 글.
     param([Parameter(Mandatory)][System.IO.FileSystemInfo]$Item)
@@ -420,10 +432,11 @@ function Get-ExternalSkillFacts {
     $repos = [string[]]@($Rows | Where-Object { $_['방법'] -eq 'npx' -and (Test-AllSkills $_) } | ForEach-Object { $_['저장소'] } | Select-Object -Unique)
     $folders = Get-ClaudeFolders
     return @{
-        Npx              = Get-NpxSkillFacts -Repos $repos
-        ClaudePlugins    = Get-ClaudePluginFacts -Folders $folders
-        SkillFolders     = Get-SkillFolderFacts -Folders $folders
-        AgentsSkillsRoot = Get-AgentsSkillsRoot
+        Npx                   = Get-NpxSkillFacts -Repos $repos
+        ClaudePlugins         = Get-ClaudePluginFacts -Folders $folders
+        SkillFolders          = Get-SkillFolderFacts -Folders $folders
+        AgentsSkillsRoot      = Get-AgentsSkillsRoot
+        AntigravitySkillNames = Get-AntigravitySkillNames
     }
 }
 
@@ -676,8 +689,9 @@ function Format-NameList {
 function Get-NpxSkillState {
     # npx 줄 하나의 판정 → @{ Status; Detail; Names = 있어야 할 스킬; Bad = 설치가 맞지 않는 스킬;
     #   Unlinked = @( @{ Path; Name } ) 서브 Claude 폴더에 없는 연결 }
-    # 에이전트에 Codex 가 있는 줄은 ~/.agents/skills 에 설치한다. Codex 와 Antigravity CLI 는 그 폴더를 직접 읽으므로 자리로 확인한다.
-    #   (skills list 의 agents 는 그 에이전트의 폴더가 PC 에 있을 때만 이름이 나와, 새 PC 에서는 기준이 되지 못한다)
+    # Codex 와 Antigravity CLI 는 skills list 의 agents 대신 스킬이 놓인 자리로 확인한다.
+    #   에이전트에 Codex 가 있는 줄: ~/.agents/skills (둘 다 직접 읽는다) · Codex 없이 Antigravity CLI 가 있는 줄: ~/.gemini/config/skills
+    #   (agents 는 그 에이전트의 폴더가 PC 에 있을 때만 이름이 나오고, -a antigravity 로 설치한 스킬은 'Antigravity CLI' 가 아니라 'Antigravity' 로 나온다)
     param([System.Collections.IDictionary]$Row, [hashtable]$Facts)
     $state = @{ Status = '확인 못 함'; Detail = ''; Names = [string[]]@(); Bad = [string[]]@(); Unlinked = @() }
     $repo = $Row['저장소']
@@ -696,11 +710,13 @@ function Get-NpxSkillState {
     }
 
     $shared = $agents -contains 'Codex'
-    $labels = @($agents | Where-Object { -not $shared -or $_ -notin @('Codex', 'Antigravity CLI') })
+    $antigravityOnly = -not $shared -and $agents -contains 'Antigravity CLI'
+    $labels = @($agents | Where-Object { $_ -notin @('Codex', 'Antigravity CLI') })
     $state.Bad = [string[]]@(foreach ($skill in $state.Names) {
             $hit = @($Facts.Npx.Installed | Where-Object { $_.name -eq $skill -and $_.source -eq $repo }) | Select-Object -First 1
             if (-not $hit -or
                 ($shared -and (ConvertTo-NormalPath $hit.path) -ine (Join-Path $Facts.AgentsSkillsRoot $skill)) -or
+                ($antigravityOnly -and $Facts.AntigravitySkillNames -notcontains $skill) -or
                 (Test-Has $labels { @($hit.agents) -notcontains $_ })) { $skill }
         })
     $parts = @()

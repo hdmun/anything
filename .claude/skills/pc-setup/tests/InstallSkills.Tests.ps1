@@ -14,10 +14,11 @@ Describe 'install-skills.ps1' {
         $testRoot = (Get-Item -LiteralPath 'TestDrive:/').FullName
         $script:root = Join-Path $testRoot ([guid]::NewGuid().ToString('N'))
         $script:store = Join-Path $script:root '.agents\skills'
+        $script:antigravityStore = Join-Path $script:root '.gemini\config\skills'
         $script:sub = Join-Path $script:root '.claude-sub'
         New-Item -ItemType Directory -Path $script:store, $script:sub -Force | Out-Null
         $script:installed = @{}
-        $script:repoSkills = @{ 'a/some' = @('one', 'two', 'three'); 'b/all' = @('three', 'four') }
+        $script:repoSkills = @{ 'a/some' = @('one', 'two', 'three'); 'b/all' = @('three', 'four'); 'c/agy' = @('five') }
         $script:cli = [System.Collections.Generic.List[string]]::new()
         $script:addExitCode = 0
         $script:rows = @(
@@ -28,13 +29,15 @@ Describe 'install-skills.ps1' {
         )
 
         function script:Add-Installed {
-            param([string]$Name, [string]$Source)
-            $path = Join-Path $script:store $Name
+            param([string]$Name, [string]$Source, [string]$Store = $script:store, [string[]]$Agents = @('Claude Code'))
+            $path = Join-Path $Store $Name
             New-Item -ItemType Directory -Path $path -Force | Out-Null
-            $script:installed[$Name] = [pscustomobject]@{ name = $Name; path = $path; source = $Source; agents = @('Claude Code') }
+            Set-Content -LiteralPath (Join-Path $path 'SKILL.md') -Value $Name
+            $script:installed[$Name] = [pscustomobject]@{ name = $Name; path = $path; source = $Source; agents = $Agents }
         }
 
         Mock Get-AgentsSkillsRoot { $script:store }
+        Mock Get-AntigravitySkillsRoot { $script:antigravityStore }
         Mock Get-ClaudeFolders { , @(@{ Label = '~/.claude-sub'; Path = $script:sub }) }
         Mock Invoke-SkillsCli {
             $script:cli.Add($Arguments -join ' ')
@@ -48,7 +51,8 @@ Describe 'install-skills.ps1' {
                 $result.ExitCode = $script:addExitCode
                 if ($script:addExitCode -eq 0) {
                     $from = [Array]::IndexOf($Arguments, '-s') + 1
-                    foreach ($n in $Arguments[$from..($Arguments.Count - 2)]) { Add-Installed -Name $n -Source $Arguments[1] }
+                    $to = if ($Arguments -contains 'antigravity') { @{ Store = $script:antigravityStore; Agents = @('Antigravity') } } else { @{} }
+                    foreach ($n in $Arguments[$from..($Arguments.Count - 2)]) { Add-Installed -Name $n -Source $Arguments[1] @to }
                 }
             }
             return $result
@@ -81,6 +85,25 @@ Describe 'install-skills.ps1' {
     It "'전체' 줄은 저장소가 지금 내는 스킬을 모두 설치한다" {
         (Invoke-InstallSkills -Name 'all' -Rows $script:rows -Check $false).Status | Should -Be '바꿈'
         Get-AddCalls | Should -Be @('add b/all -g -a claude-code codex -s three four -y')
+    }
+
+    It 'Antigravity CLI 만 있는 줄은 ~/.gemini/config/skills 에 설치하고 서브 폴더에 연결하지 않는다. 두 번째는 그대로다' {
+        $r = Invoke-InstallSkills -Name 'agy' -Rows $script:rows -Check $false
+        $r.Status | Should -Be '바꿈'
+        $r.Detail | Should -Be '스킬 1개 설치'
+        Get-AddCalls | Should -Be @('add c/agy -g -a antigravity -s five -y')
+        Test-Path -LiteralPath (Join-Path $script:antigravityStore 'five') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:sub 'skills') | Should -BeFalse
+
+        (Invoke-InstallSkills -Name 'agy' -Rows $script:rows -Check $false).Status | Should -Be '그대로'
+        (Get-AddCalls).Count | Should -Be 1
+    }
+
+    It 'Antigravity CLI 만 있는 줄의 스킬이 ~/.agents/skills 에만 있으면 다름이다' {
+        Add-Installed -Name 'five' -Source 'c/agy' -Agents @('Antigravity CLI', 'Gemini CLI')
+        $r = Invoke-InstallSkills -Name 'agy' -Rows $script:rows -Check $true
+        $r.Status | Should -Be '다름'
+        $r.Detail | Should -Be '맞지 않는 스킬 1개: five'
     }
 
     It '설치가 맞고 연결만 없으면 skills add 를 부르지 않고 연결만 만든다' {

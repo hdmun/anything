@@ -90,7 +90,7 @@
 - 맞춤: `pwsh -NoProfile -File tools/install-skills.ps1 -Name '<외부 스킬>'`. `npx skills` 를 직접 실행하지 않는다.
 - 스킬 칸: 설치할 이름을 쉼표로 적는다. `전체` 는 저장소가 그때 내는 스킬 모두다. 두 줄이 같은 이름의 스킬을 원하지 않게 한다(예: `tdd`·`teach` 는 mattpocock 과 pstack 에 모두 있다).
 - 플러그인 칸: 같은 스킬을 다시 로드하는 Claude 플러그인이다. 설치돼 있으면 제거를 `할 일` 로 알린다.
-- 설치 자리: Codex 가 있는 줄은 `~/.agents/skills` 에 두고, `~/.claude` 와 서브 Claude 폴더에는 그리로 가는 링크를 둔다. Antigravity CLI 는 `~/.agents/skills` 를 직접 읽는다. Antigravity CLI 만 있는 줄은 `-a antigravity` 로 설치한다.
+- 설치 자리: Codex 가 있는 줄은 `~/.agents/skills` 에 두고, `~/.claude` 와 서브 Claude 폴더에는 그리로 가는 링크를 둔다. Antigravity CLI 는 `~/.agents/skills` 를 직접 읽는다. Antigravity CLI 만 있는 줄은 `-a antigravity` 로 `~/.gemini/config/skills` 에 설치하고, 그 자리에 있는지로 확인한다.
 - 이름이 같은 다른 스킬이 이미 있으면 덮어쓰지 않고 `실패` 다.
 - 이름을 뺀 스킬도 PC 에서 지우지 않는다. 사람이 지운다([README.md](README.md)).
 - Node 에 의존한다.

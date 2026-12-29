@@ -9,8 +9,9 @@
         $wingetIds = @($decl['apps'] + $decl['dev-tools'] | Where-Object { $_['원천'] -eq 'winget' } | ForEach-Object { $_['원천 힌트'] })
         $msstoreIds = @($decl['apps'] | Where-Object { $_['원천'] -eq 'winget msstore' } | ForEach-Object { $_['원천 힌트'] })
         $repo = Get-RepoRoot -PcSetupDir $PcSetupDir
-        # '전체' 줄의 저장소는 alpha·beta 를 낸다고 본다.
+        # '전체' 줄의 저장소는 alpha·beta 를 낸다고 본다. Codex 가 없는 줄은 -a antigravity 로 설치한 모양이다.
         $agentsRoot = 'C:\home\.agents\skills'
+        $antigravityRoot = 'C:\home\.gemini\config\skills'
         $repos = @{}
         $links = @{}
         $installed = @(foreach ($r in @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'npx' })) {
@@ -19,6 +20,12 @@
                     $repos[$r['저장소']] = @{ Ok = $true; Reason = ''; Names = $names }
                 } else {
                     $names = Get-DeclaredSkillNames $r
+                }
+                if ((Get-RowAgents $r) -notcontains 'Codex') {
+                    foreach ($n in $names) {
+                        [pscustomobject]@{ name = $n; path = "$antigravityRoot\$n"; source = $r['저장소']; agents = @('Antigravity') }
+                    }
+                    continue
                 }
                 foreach ($n in $names) {
                     $links[$n] = "$agentsRoot\$n"
@@ -48,6 +55,7 @@
             ClaudePlugins           = @(@{ Label = '~/.claude'; Plugins = $plugins })
             SkillFolders            = @(@{ Label = '~/.claude-sub'; Path = 'C:\home\.claude-sub\skills'; Links = $links })
             AgentsSkillsRoot        = $agentsRoot
+            AntigravitySkillNames   = @('alpha', 'beta')
         }
     }
 
@@ -281,11 +289,32 @@ Describe 'check-all.ps1 판정' {
         (Get-Item1 $report 'external-skills/pstack').status | Should -Be '그대로'
     }
 
-    It 'Codex 가 없는 npx 줄은 목록의 에이전트 이름으로 확인한다' {
-        @($script:facts.Npx.Installed | Where-Object { $_.source -eq 'epoko77-ai/im-not-ai' })[0].agents = @('Antigravity')
+    It 'Codex 가 없는 Antigravity CLI 줄은 ~/.gemini/config/skills 에 있으면 그대로다 (목록의 agents 가 <Agents>, path 가 <Path>)' -ForEach @(
+        @{ Agents = @('Antigravity'); Path = 'C:\home\.gemini\config\skills\alpha' }
+        @{ Agents = @(); Path = 'C:\home\.gemini\config\skills\alpha' }
+        @{ Agents = @('Antigravity', 'Codex', 'Gemini CLI'); Path = 'C:\home\.agents\skills\alpha' }
+    ) {
+        $e = @($script:facts.Npx.Installed | Where-Object { $_.source -eq 'epoko77-ai/im-not-ai' -and $_.name -eq 'alpha' })[0]
+        $e.agents = $Agents
+        $e.path = $Path
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/im-not-ai (Antigravity)'
+        $i.status | Should -Be '그대로'
+        $i.detail | Should -Be ''
+    }
+
+    It 'Codex 가 없는 Antigravity CLI 줄은 스킬이 다른 자리에만 있거나 다른 저장소 것이면 다름이고 이름을 적는다' {
+        $mine = @{}
+        foreach ($e in @($script:facts.Npx.Installed | Where-Object { $_.source -eq 'epoko77-ai/im-not-ai' })) { $mine[$e.name] = $e }
+        $mine['alpha'].path = 'C:\home\.agents\skills\alpha'
+        $mine['alpha'].agents = @('Antigravity CLI', 'Gemini CLI')
+        $script:facts.AntigravitySkillNames = @('beta')
         $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/im-not-ai (Antigravity)'
         $i.status | Should -Be '다름'
         $i.detail | Should -Be '맞지 않는 스킬 1개: alpha'
+
+        $mine['beta'].source = 'someone/else'
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'external-skills') 'external-skills/im-not-ai (Antigravity)'
+        $i.detail | Should -Be '맞지 않는 스킬 2개: alpha, beta'
     }
 
     It '서브 Claude 폴더에 연결이 없거나 다른 것이 있으면 다름이고 폴더와 이름을 적는다' {
@@ -467,6 +496,15 @@ Describe 'check-all.ps1 외부 스킬 사실 수집' {
         )
         Get-ExternalSkillFacts -Rows $rows | Out-Null
         Should -Invoke Get-NpxSkillFacts -Times 1 -Exactly -ParameterFilter { ($Repos -join ',') -eq 'a/all' }
+    }
+
+    It 'Antigravity 스킬은 SKILL.md 가 든 폴더만 세고, 폴더가 없으면 빈 목록이다' {
+        $root = Join-Path (Get-Item -LiteralPath 'TestDrive:/').FullName 'antigravity'
+        Mock Get-AntigravitySkillsRoot { $root }
+        (Get-AntigravitySkillNames).Count | Should -Be 0
+        New-Item -ItemType Directory -Path "$root\alpha", "$root\empty" -Force | Out-Null
+        Set-Content -LiteralPath "$root\alpha\SKILL.md" -Value 'alpha'
+        Get-AntigravitySkillNames | Should -Be @('alpha')
     }
 
     It '서브 폴더의 링크는 끝 대상까지 따라가고, ~/.claude 와 skills 전체가 링크인 폴더는 뺀다' {
