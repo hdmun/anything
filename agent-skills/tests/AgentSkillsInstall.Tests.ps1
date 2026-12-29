@@ -289,9 +289,9 @@ Describe 'agent-skills/install.ps1' {
         Test-Path -LiteralPath (Join-Path $case.Home '.claude/skills/skip') | Should -BeFalse
     }
 
-    It '저장소의 실제 agent-skills/ 로 빈 홈에 맞추면 네 대상을 만들고, 두 번째는 그대로다' {
+    It '저장소의 실제 agent-skills/ 로 빈 홈에 맞추면 다섯 대상을 만들고, 두 번째는 그대로다' {
         $case = New-Case
-        Invoke-Install $case -SourceDir $script:repoSkills | Should -Be '바꿈 (~/.claude/skills/orca-handoff, ~/.agents/skills/orca-handoff, ~/.claude/skills/rename-session, ~/.agents/skills/rename-session)'
+        Invoke-Install $case -SourceDir $script:repoSkills | Should -Be '바꿈 (~/.claude/skills/orca-handoff, ~/.agents/skills/orca-handoff, ~/.claude/skills/rename-session, ~/.claude/skills/setup-session-md, ~/.agents/skills/rename-session)'
         Invoke-Install $case -SourceDir $script:repoSkills | Should -Be '그대로'
     }
 
