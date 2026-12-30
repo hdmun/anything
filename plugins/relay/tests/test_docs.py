@@ -305,8 +305,9 @@ class SupervisionStaysInOrca(unittest.TestCase):
 EVALS = PLUGIN_ROOT / "evals"
 TRIGGER_CASES = {"start-fires", "start-not-relay", "spec-fires"}
 AUTO_MERGE_CASES = {"merge-check-fail", "batch-last-issue"}
+JUDGE_CASES = {"judge-dismisses-wrong-finding", "judge-splits-mixed-report"}      # 진행자가 아니라 판정 서브에이전트로 돈다
 EVAL_CASES = {"outcome-unknown", "prompt-blocked", "spec-violation-judge", "stop-reason-reinstruct",
-              "resume-skips-done", "mutation-dirty", "tsc-silent"} | TRIGGER_CASES | AUTO_MERGE_CASES
+              "resume-skips-done", "mutation-dirty", "tsc-silent"} | TRIGGER_CASES | AUTO_MERGE_CASES | JUDGE_CASES
 
 
 def _launch_line_pattern(line):
@@ -317,7 +318,7 @@ def _launch_line_pattern(line):
 
 
 class Evals(unittest.TestCase):
-    """eval 12케이스 (#24, 3.1.1 에서 spec 발동·일괄 진행 머지 3개 추가). 기동 줄을 바꾸면 eval 프롬프트도 같이 바꾼다."""
+    """eval 14케이스 (#24, 3.1.1 에서 spec 발동·일괄 진행 머지 3개, 5.0.0 에서 판정 2개 추가). 기동 줄을 바꾸면 eval 프롬프트도 같이 바꾼다."""
 
     def test_the_cases(self):
         self.assertEqual({p.name for p in EVALS.iterdir() if p.is_dir() and p.name != "results"}, EVAL_CASES)
@@ -326,7 +327,7 @@ class Evals(unittest.TestCase):
         lines = [l.strip() for l in LAUNCH_MD.splitlines() if l.strip().startswith("relay: 구현 이슈 <이슈 URL>")]
         plain = _launch_line_pattern(next(l for l in lines if "/ 일괄 진행:" not in l))
         batch = _launch_line_pattern(next(l for l in lines if "/ 일괄 진행:" in l))
-        for case in sorted(EVAL_CASES - TRIGGER_CASES):
+        for case in sorted(EVAL_CASES - TRIGGER_CASES - JUDGE_CASES):
             prompt = (EVALS / case / "prompt.md").read_text(encoding="utf-8")
             self.assertRegex(prompt, batch if case in AUTO_MERGE_CASES else plain, case)
             self.assertNotIn("relay 진행자:", prompt, case)
