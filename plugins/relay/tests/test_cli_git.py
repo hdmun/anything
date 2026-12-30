@@ -15,8 +15,13 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def cli(*args):
-    return subprocess.run([sys.executable, str(SCRIPTS / "relay_cli.py"), *args], capture_output=True)
+def cli(*args, env=None):
+    return subprocess.run([sys.executable, str(SCRIPTS / "relay_cli.py"), *args], capture_output=True, env=env)
+
+
+def without_agents():
+    """PATH 를 비운 환경 — 이 PC 에 깔린 agy 의 모델 목록이 바뀌어도 테스트 결과가 같게 한다."""
+    return dict(os.environ, PATH="")
 
 
 class GitRepoCase(unittest.TestCase):
@@ -243,7 +248,8 @@ class ModelsInitCli(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
                              {"reviewer": {"model": "gpt-9", "effort": "xhigh"}, "implementer": {"model": "gemini-3.8-flash", "effort": "low"}})
             self.assertNotIn(bytes([13]), path.read_bytes())   # LF 로 쓴다
-            out = json.loads(cli("models", "--repo", d, "--user-config", str(pathlib.Path(d) / "none.json")).stdout)
+            out = json.loads(cli("models", "--repo", d, "--user-config", str(pathlib.Path(d) / "none.json"),
+                                 env=without_agents()).stdout)
             self.assertEqual((out["implementer"]["model"], out["implementer"]["effort"]), ("gemini-3.8-flash", "low"))
 
     def test_claude_roles_too(self):
