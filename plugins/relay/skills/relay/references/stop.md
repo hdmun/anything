@@ -59,7 +59,7 @@ python "$RELAY/scripts/relay_cli.py" judgment branch <worktree>/.relay/judgments
 | `fix_round` | 판정 기록 커밋 → 수정 라운드 — (g). `accept` 의 지적만 보낸다 |
 | `success` | 판정 기록 커밋(`Relay-Done`) → 태스크 성공, 다음 태스크. 재리뷰하지 않는다 |
 | `reply` | 반박의 답 — 아래 「반박」 |
-| `stop` | 판정 기록 커밋 → 멈춤 보고. 첫 줄은 `stop_summary` |
+| `stop` | 판정 기록 커밋 → 구현·리뷰 워커를 둘 다 `worker-keep-open` 으로 남긴다 → 멈춤 보고. 첫 줄은 `stop_summary` |
 
 **`question`** — 받은 JSON 을 워크트리 밖 임시 파일에 쓰고 `judgment validate <파일> --reason question` 으로 본다. 종료코드 1 이면 위 `rewrite` 처럼 한다. `answer` 면 `instruction` 을 근거(`rationale`)째 `reply` 하고, `stop` 이면 `stop_summary` 로 멈춤 보고를 한다. 커밋하지 않는다.
 
