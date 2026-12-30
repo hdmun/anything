@@ -12,11 +12,11 @@ import json
 import pathlib
 import re
 
-SEVERITIES = ("SPEC_VIOLATION", "BLOCKER", "MAJOR", "MINOR")
-BLOCKING = ("SPEC_VIOLATION", "BLOCKER", "MAJOR")
+SEVERITIES = ("SPEC_VIOLATION", "BLOCKER", "MAJOR", "CONVENTION", "MINOR")
+BLOCKING = ("SPEC_VIOLATION", "BLOCKER", "MAJOR")          # 라운드를 열 수 있는 심각도. CONVENTION 은 혼자서는 열지 않는다
 VERDICTS = ("pass", "changes_requested")
 TOP_REQUIRED = ("taskId", "verdict", "findings")
-FINDING_FIELDS = ("severity", "file", "line", "summary", "repro", "specRef")
+FINDING_FIELDS = ("severity", "file", "line", "summary", "repro", "specRef", "ruleRef")
 FINDING_REQUIRED = ("severity", "file", "summary", "repro")
 
 REPORT_RE = re.compile(r"^(I-[a-z0-9-]+)\.r(\d+)\.json$")   # ADR 0007 — 옛 T-NNN 리포트는 맞지 않아 무시된다
@@ -53,7 +53,7 @@ def validate(r, expected_task=None):
     if r.get("verdict") == "pass" and blocking:
         errs.append("verdict 가 pass 인데 %s 가 있다" % "/".join(sorted(blocking)))
     if r.get("verdict") == "changes_requested" and not blocking:
-        errs.append("verdict 가 changes_requested 인데 SPEC_VIOLATION/BLOCKER/MAJOR 가 없다 — MINOR 만이면 pass")
+        errs.append("verdict 가 changes_requested 인데 SPEC_VIOLATION/BLOCKER/MAJOR 가 없다 — CONVENTION·MINOR 만이면 pass")
     return errs
 
 
@@ -64,13 +64,15 @@ def _validate_finding(f):
     errs += ["스키마에 없는 필드: %s" % k for k in f if k not in FINDING_FIELDS]
     if "severity" in f and f["severity"] not in SEVERITIES:
         errs.append("severity 값이 잘못됐다: %r" % (f["severity"],))
-    for k in ("file", "summary", "repro", "specRef"):
+    for k in ("file", "summary", "repro", "specRef", "ruleRef"):
         if k in f and not isinstance(f[k], str):
             errs.append("%s 가 문자열이 아니다" % k)
     if "line" in f and (isinstance(f["line"], bool) or not isinstance(f["line"], int)):
         errs.append("line 이 정수가 아니다")
     if f.get("severity") == "SPEC_VIOLATION" and "specRef" not in f:
         errs.append("SPEC_VIOLATION 에는 specRef 가 필수다")
+    if f.get("severity") == "CONVENTION" and "ruleRef" not in f:
+        errs.append("CONVENTION 에는 ruleRef 가 필수다 — 어긴 규칙의 문서와 항목")
     return errs
 
 

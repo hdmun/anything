@@ -16,7 +16,7 @@ python "$RELAY/scripts/relay_cli.py" review-branch --task I-<n> --worktree <work
 | `action` | 할 일 |
 |---|---|
 | `rewrite` | 리포트가 `references/review-schema.json`을 어겼다. `errors`를 리뷰어에게 그대로 보내 재작성을 요구한다 — 비용은 리뷰 1회 재실행뿐. **리포트를 커밋하지 않는다** |
-| `success` | 리포트를 커밋하고 이 태스크를 끝낸다 — 다음 태스크로 (c), 모두 끝났으면 PR (i). `MINOR`만 있어도 여기로 온다 (수정을 요구하지 않는다 — 핑퐁 방지) |
+| `success` | 리포트를 커밋하고 이 태스크를 끝낸다 — 다음 태스크로 (c), 모두 끝났으면 PR (i). `CONVENTION`·`MINOR`만 있어도 여기로 온다 (수정을 요구하지 않는다 — 핑퐁 방지) |
 | `fix_round` | 리포트를 커밋하고 아래 「수정 라운드」. `round`가 다음 리뷰 라운드 번호다 |
 | `escalate` | 리포트를 커밋하고 판정 서브에이전트에 맡긴다 — (h). `reason`이 판정의 사유다 |
 

@@ -13,6 +13,8 @@ def finding(sev, file="a.go", summary="s", **kw):
     f = {"severity": sev, "file": file, "summary": summary, "repro": "x -> y"}
     if sev == "SPEC_VIOLATION":
         f["specRef"] = "spec 3.1"
+    if sev == "CONVENTION":
+        f["ruleRef"] = "AGENTS.md 「테스트」"
     f.update(kw)
     return f
 
@@ -78,6 +80,15 @@ class Validate(unittest.TestCase):
         self.bad(report("changes_requested", finding("MINOR")), "changes_requested")
         self.bad(report("changes_requested"), "changes_requested")
 
+    def test_convention_alone_is_a_pass(self):
+        self.ok(report("pass", finding("CONVENTION"), finding("MINOR")))
+        self.bad(report("changes_requested", finding("CONVENTION")), "changes_requested")
+
+    def test_convention_needs_rule_ref(self):
+        f = finding("CONVENTION")
+        del f["ruleRef"]
+        self.bad(report("pass", f), "ruleRef")
+
     def test_task_id_must_match_file_name(self):
         self.bad(report("pass", task="I-43"), "taskId", expected_task="I-42")
         self.ok(report("pass"), expected_task="I-42")
@@ -130,6 +141,10 @@ class Branch(unittest.TestCase):
         self.put(1, report("pass", finding("MINOR")))
         d = self.decide()
         self.assertEqual(d["action"], "success")
+
+    def test_convention_only_opens_no_round(self):
+        self.put(1, report("pass", finding("CONVENTION")))
+        self.assertEqual(self.decide()["action"], "success")
 
     def test_spec_violation_escalates(self):
         self.put(1, report("changes_requested", finding("SPEC_VIOLATION"), finding("MAJOR")))

@@ -63,13 +63,16 @@ warnings: <doctor WARN, 미검증 버전 | 없음>
 기각한 지적:
 - I-<n> j<N> (<dismiss|accept>): <판정 파일의 instruction>
 
+고치지 않은 규칙 위반:
+- I-<n> <file>:<line> <summary>
+
 남은 MINOR:
 - I-<n> <file>:<line> <summary>
 ```
 
 - 체크하는 정본은 이슈 본문이고 PR 본문은 읽기용 사본이다. 구현 이슈(하위 이슈가 있으면 부모, 없으면 이슈 자체)의 절에서 `머지 전:`·`머지 뒤:` 줄과 항목을 그대로 옮긴다.
 - 「기각한 지적」은 `.relay/judgments/` 에서 `decision` 이 `dismiss`·`accept` 인 판정 파일의 `instruction` 을 모은 것이다. 없으면 이 절을 뺀다.
-- 「남은 MINOR」 절: 태스크마다 마지막 리뷰 리포트의 `MINOR` 지적을 `- I-<n> <file>:<line> <summary>` 로 적는다. 없으면 절을 뺀다.
+- 「고치지 않은 규칙 위반」·「남은 MINOR」 절: 태스크마다 마지막 리뷰 리포트의 `CONVENTION`·`MINOR` 지적을 `- I-<n> <file>:<line> <summary>` 로 적는다. 없으면 절을 뺀다.
 
 - 태스크마다 이슈의 지금 `updatedAt` 을 스냅숏 머리말의 값과 비교한다. 다르면 본문에 `태스크 도중 이슈가 바뀜: 반영 안 됨 — I-<n>` 줄을 더한다. 진행자는 바뀐 내용을 반영하지 않는다(ADR 0006).
 
