@@ -60,6 +60,12 @@ relay를 쓸 저장소에서 한 번 실행한다. 워커가 읽는 역할 파�
 | `.relay/roles/implementer.md`, `.relay/roles/reviewer.md` | 플러그인 `templates/` (공유 규범) + 저장소의 `.relay/roles.json` (게이트 명령 등 고유분) |
 | `.gitignore`의 `# >>> relay gate logs >>>` 블록 | `.relay/roles.json`의 `gate_logs` |
 
+**셀프 체크** — `.relay/roles.json` 의 `self_check` 에 자주 어기는 규칙을 한 줄씩 적으면, 구현자가 완료 보고 전에 자기 diff 와 하나씩 대조해 `파일:줄` 을 남긴다. 진행자는 빠진 항목이 있는지만 본다. 키가 없으면 이 단계를 건너뛴다. 린터나 테스트로 잡을 수 있는 규칙은 여기 말고 게이트에 넣는다.
+
+```json
+"self_check": ["테스트 실패 메시지에 입력과 기대값이 있다", "새 공개 함수에 문서 주석이 있다"]
+```
+
 역할 파일은 손으로 고치지 않는다. 공유 규범은 템플릿을, 저장소 고유분은 `.relay/roles.json`을 고치고 `--force`로 다시 만든다.
 워커는 `AGENTS.md`/`CLAUDE.md`의 링크를 통해서만 역할 파일에 도달하므로 링크를 걸어 둔다.
 
@@ -149,6 +155,7 @@ plugins/relay/
 - `base-branch`: 기본 브랜치 결정 (`.relay/roles.json` 의 `default_branch`, 없으면 `main`)
 - `judgment`: 판정 검증(`validate`), 판정 뒤 분기(`branch`), 반박을 판정에 맡길지(`objection`), PR 본문에 남길 지적(`notes`)
 - `diff-guard` / `commit-guard`: 변경 및 커밋 규칙 검사
+- `self-check`: 구현자 셀프 체크에 빠진 항목이 있는지 검사
 - `review-branch` / `validate-review`: 리뷰 리포트 검증 및 분기
 - `model` / `models` / `models-init`: 모델·effort 설정
 - `roles`: 역할 파일 렌더링 및 드리프트 검증

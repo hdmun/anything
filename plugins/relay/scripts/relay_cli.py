@@ -20,6 +20,7 @@
   python relay_cli.py judgment objection --task I-<n> --worktree <dir> --base <sha> --body-file <반박>   (결정기 — 반박을 판정에 맡길지)
   python relay_cli.py judgment notes --worktree <dir> --tasks I-<a>,I-<b> --body-file <PR 본문>   (결정기 — 고치지 않은 지적을 PR 본문에 붙인다)
   python relay_cli.py commit-guard --worktree <dir> --base <sha>        (검사기)
+  python relay_cli.py self-check --task I-<n> --worktree <dir>          (검사기 — 구현자 셀프 체크에 빠진 항목이 있는지)
   python relay_cli.py model designer|coordinator|implementer|reviewer|judge [--repo <dir>] [--user-config <file>] [--config <codex toml>]   (결정기)
   python relay_cli.py models [--repo <dir>] [--user-config <file>]      (결정기 — 역할 전부 한눈에)
   python relay_cli.py models-init [--repo <dir> | --user] [--<역할>-model M] [--<역할>-effort E] ...
@@ -42,7 +43,7 @@ import pathlib
 import subprocess
 import sys
 
-from relaylib import batch, doctor, handoff, issue, judgment, leak, merge, models, orca, resume, review, roles, smoke, trust, verified
+from relaylib import batch, doctor, handoff, issue, judgment, leak, merge, models, orca, resume, review, roles, selfcheck, smoke, trust, verified
 
 
 class InputError(Exception):
@@ -244,6 +245,22 @@ def cmd_commit_guard(a):
     for b in bad:
         print("귀속 트레일러 없는 커밋: %s" % b, file=sys.stderr)
     return 1 if bad else 0
+
+
+def cmd_self_check(a):
+    vp = pathlib.Path(a.worktree) / roles.VARS_PATH
+    checklist = selfcheck.items(json.loads(vp.read_text(encoding="utf-8"))) if vp.exists() else []
+    path = pathlib.Path(a.worktree) / selfcheck.RESULT_REL
+    errs = selfcheck.check(checklist, path, a.task)
+    for e in errs:
+        print(e, file=sys.stderr)
+    if errs:
+        return 1
+    if checklist:
+        print("통과: %s" % selfcheck.archive(path, _git(a.worktree, "rev-parse", "--absolute-git-dir").strip(), a.task))
+    else:
+        print("체크리스트 없음")
+    return 0
 
 
 def _models_cfg(a):
@@ -677,6 +694,11 @@ def build_parser():
     c.add_argument("--worktree", required=True)
     c.add_argument("--base", required=True)
     c.set_defaults(func=cmd_commit_guard)
+
+    sc = sub.add_parser("self-check", help="구현자 셀프 체크 결과에 빠진 항목이 있는지 (.relay/roles.json 의 self_check)")
+    sc.add_argument("--task", required=True)
+    sc.add_argument("--worktree", required=True)
+    sc.set_defaults(func=cmd_self_check)
 
     m = sub.add_parser("model", help="역할별 모델·effort (설정 파일 → 실제 인자)")
     m.add_argument("role", choices=models.ROLES)

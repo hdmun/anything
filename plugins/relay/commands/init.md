@@ -40,6 +40,7 @@ git mv .ai/relay-roles.json .relay/roles.json
 | `gate_logs` | 게이트가 만드는 로그 파일명 배열. 최소 `["gate.log"]` |
 | `review_focus` | **반드시 사용자에게 묻는다.** 게이트가 못 잡는 것이 무엇인지는 저장소 주인만 안다 |
 | `ask_extra` | 구현자가 추가로 물어야 할 상황 한 줄. 없으면 빈 문자열 |
+| `self_check` | 구현자가 완료 보고 전에 자기 diff 와 대조할 규칙의 배열. 한 줄에 규칙 하나, **자주 어기는 것만** 짧게 적는다. 사용자에게 묻고, 없으면 `[]`. 린터·테스트로 잡을 수 있는 규칙은 여기 말고 게이트에 넣으라고 안내한다 |
 
 필수 키(비어 있으면 렌더링이 거부된다): `rules_doc`, `dep_rule`, `gate_cmd_prose`, `gate_cmd_raw`, `review_focus`.
 
