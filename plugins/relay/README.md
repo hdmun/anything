@@ -171,7 +171,7 @@ plugins/relay/
    python -m unittest discover -s plugins/relay/tests
    ```
 
-2. `SKILL.md`나 `templates/`를 바꿨으면 버전을 올리기 전에 평가를 돌린다. 케이스 12개 × 3회 × 플러그인 있음/없음 = 72회 실행이라 비용이 든다.
+2. `SKILL.md`나 `templates/`를 바꿨으면 버전을 올리기 전에 평가를 돌린다. 케이스 14개 × 3회 × 플러그인 있음/없음 = 84회 실행이라 비용이 든다.
 
    ```bash
    cd plugins/relay
@@ -396,6 +396,15 @@ python "$P/scripts/relay_cli.py" models-init \
    `"passed": true` 면 설정대로 기동되고 `worker_done` 까지 왔다는 뜻이다. 같은 저장소의 설정을 바꾸지 않고 다른 값을 시험하려면 `--user-config <임시 파일>` 을 준다.
 
 커밋 트레일러 `Implemented-by: agy/<모델>` 은 `worker-start` 응답의 `launch.effective.model` 이다. agy 기본 모델로 띄워 그 값이 `null` 이면 agy 로그의 마지막 모델 라벨을 쓴다.
+
+## 5.0.0 으로 올리기
+
+5.0.0 은 리뷰 지적을 모두 판정한 뒤 수용한 것만 고친다([ADR 0012](docs/adr/0012-every-round-opening-finding-is-judged.md)). 판정 기록(`.relay/judgments/`)의 형식과 `review-branch` 의 `action` 이 바뀌어 4.x 와 섞어 쓸 수 없다.
+
+1. **relay Run 이 하나도 떠 있지 않아야 한다.** 진행 중인 태스크는 끝낸 뒤 올린다.
+2. 설정 디렉터리마다 플러그인을 갱신하고, 열려 있는 세션에서 `/reload-plugins` 를 한다(아래 4.0.0 의 2·3번과 같다).
+3. **저장소마다 역할 파일을 다시 만든다** — 위 「사용 중인 저장소 갱신」. 두 역할 파일과 `.gitignore` 블록이 모두 바뀐다. 옛 역할 파일로 돌리면 구현자가 기각된 지적까지 고친다.
+4. 자주 어기는 규칙이 있으면 3번 전에 `.relay/roles.json` 에 `self_check` 를 적는다. 없어도 된다.
 
 ## 4.0.0 으로 올리기 (다른 작업 경로·설정 디렉터리)
 
