@@ -8,9 +8,9 @@
 | 진행자 | **진행자 세션** — handoff 가 이슈 워크트리에 띄우는 Claude Code 세션 (Opus·low) | Run 을 소유한다. 태스크마다 spec 스냅숏, 워커 기동, 게이트 재검증, 리뷰 분기. 모든 태스크 뒤 PR 하나 |
 | 구현자 | agy (Antigravity CLI) — 진행자의 워커 | spec 을 코드로 옮기고 게이트를 통과시킨다 |
 | 리뷰어 | codex — 진행자의 워커 | 커밋된 변경을 spec 과 대조해 심각도별 JSON 리포트를 낸다 |
-| 판정 | 진행자의 서브에이전트 (Opus·high) | SPEC_VIOLATION·반복 지적·spec 해석 질문을 spec 안에서만 판정한다 |
+| 판정 | 진행자의 서브에이전트 (Opus·high) | 수정 라운드를 열 지적마다 수용·기각·보류·멈춤을 정한다. 구현자의 반박과 spec 해석 질문에도 답한다 |
 
-설계는 드물고 짧지만 판단이 무겁고, 진행은 잦고 길지만 대부분 조건 분기다. 그래서 설계 세션은 handoff 뒤 끝나고, 진행은 effort 를 낮춘 진행자 세션이 맡는다. 드문 spec 판단만 effort 가 높은 판정 서브에이전트에 맡긴다. 감독(대기·무응답·정리)은 Orca 의 깨우기와 영수증을 따르고, relay 는 그 위의 정책만 더한다([ADR 0005](docs/adr/0005-design-session-hands-off-to-coordinator.md)·[0009](docs/adr/0009-supervision-follows-orca-wake.md)). 상태는 Orca(Run/Task/Dispatch), git(브랜치·트레일러), 트래커(구현 이슈)가 소유한다.
+설계는 드물고 짧지만 판단이 무겁고, 진행은 잦고 길지만 대부분 조건 분기다. 그래서 설계 세션은 handoff 뒤 끝나고, 진행은 effort 를 낮춘 진행자 세션이 맡는다. 드문 판단(리뷰 지적, spec 해석)만 effort 가 높은 판정 서브에이전트에 맡긴다. 감독(대기·무응답·정리)은 Orca 의 깨우기와 영수증을 따르고, relay 는 그 위의 정책만 더한다([ADR 0005](docs/adr/0005-design-session-hands-off-to-coordinator.md)·[0009](docs/adr/0009-supervision-follows-orca-wake.md)). 상태는 Orca(Run/Task/Dispatch), git(브랜치·트레일러), 트래커(구현 이슈)가 소유한다.
 
 ## 준비물
 
@@ -87,7 +87,8 @@ doctor (머신 점검) + handoff-check --issue <URL> (태스크 수·필수 절�
 ```
 doctor → handoff-check(태스크 목록) → 기준선 게이트 → run-create·task-create --deps → resume(어디서부터)
 태스크마다: snapshot → agy 기동(--worktree current) → 대기 → 게이트 재검증 → 구현 커밋
-          → diff-guard → codex 리뷰 → review-branch → pass 면 Relay-Done 트레일러, 다음 태스크
+          → diff-guard → codex 리뷰 → review-branch → 라운드를 열 지적이 없으면 Relay-Done 트레일러, 다음 태스크
+          → 있으면 판정 → 수용한 지적만 수정 라운드 (없으면 Relay-Done, 재리뷰 없음)
 모든 태스크 뒤: PR 하나 (부모·하위 이슈 Closes, trust remove) → 사람에게 보고
 ```
 
@@ -95,11 +96,14 @@ doctor → handoff-check(태스크 목록) → 기준선 게이트 → run-creat
 
 #### 판정과 멈춤 보고
 
-진행자는 spec 을 스스로 해석하지 않고, 이슈를 고치지 않는다([ADR 0008](docs/adr/0008-coordinator-never-edits-spec-stops-and-ends.md)).
+진행자는 지적이 맞는지 정하지 않고, spec 을 스스로 해석하지 않고, 이슈를 고치지 않는다([ADR 0008](docs/adr/0008-coordinator-never-edits-spec-stops-and-ends.md)·[0012](docs/adr/0012-every-round-opening-finding-is-judged.md)).
 
 | 상황 | 처리 |
 |---|---|
-| `SPEC_VIOLATION`, 같은 지적 반복, 구현자의 spec 해석 질문 | 판정 서브에이전트(`model judge`)가 spec 안에서 판정 → `.relay/judgments/I-<n>.jN.json` 커밋. spec 이 틀렸으면 `stop` |
+| `SPEC_VIOLATION`·`BLOCKER`·`MAJOR` 지적, 구현자의 반박 | 판정 서브에이전트(`model judge`)가 지적마다 정한다 → `.relay/judgments/I-<n>.jN.json` 커밋. 수용한 지적만 고친다 |
+| 고치려면 spec 에 없는 결정이 필요한 지적 | 데이터 손실·보안 문제·프로세스 중단이면 멈춤 보고, 아니면 PR 본문 「사람이 정할 것」 |
+| `CONVENTION`(규칙만 어긴 지적)·`MINOR` | 라운드를 열지 않는다. `CONVENTION` 은 라운드가 열리면 함께 판정한다. 남으면 PR 본문에 적는다 |
+| 구현자의 spec 해석 질문 | 판정 서브에이전트가 답한다. spec 으로 답이 안 나오면 멈춤 보고 |
 | 기동 실패 circuit-break, `outcome_unknown`, doctor FAIL 등 | 멈춤 보고 |
 | 워커가 확인창에 멈춤(`agent_prompt_blocked`) | 사람이 그 터미널에서 직접 처리한다(자동 응답 금지). 진행자는 기다린다 |
 
@@ -143,7 +147,7 @@ plugins/relay/
 - `snapshot`: spec 스냅숏 커밋
 - `resume`: 재개할 태스크 결정
 - `base-branch`: 기본 브랜치 결정 (`.relay/roles.json` 의 `default_branch`, 없으면 `main`)
-- `judgment`: 판정 결과 스키마 검증
+- `judgment`: 판정 검증(`validate`), 판정 뒤 분기(`branch`), 반박을 판정에 맡길지(`objection`), PR 본문에 남길 지적(`notes`)
 - `diff-guard` / `commit-guard`: 변경 및 커밋 규칙 검사
 - `review-branch` / `validate-review`: 리뷰 리포트 검증 및 분기
 - `model` / `models` / `models-init`: 모델·effort 설정

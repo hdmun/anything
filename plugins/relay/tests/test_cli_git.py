@@ -76,8 +76,8 @@ class ReviewBranchCli(GitRepoCase):
         r = cli("review-branch", "--task", "I-42", "--worktree", str(self.repo), "--base", self.base)
         self.assertEqual(r.returncode, 0, r.stderr)
         d = json.loads(r.stdout)
-        # 구현 2 + 리뷰 3 = 5 → 한도 안. 리뷰 3회도 '초과'는 아니다
-        self.assertEqual(d["action"], "fix_round")
+        self.assertEqual(d["action"], "judge")
+        self.assertEqual((pathlib.Path(d["judgment"]).name, d["prior"]), ("I-42.j1.json", []))
         self.assertEqual(d["impl_rounds"], 2)
         self.assertEqual(d["review_rounds"], 3)
 
@@ -94,8 +94,8 @@ class ReviewBranchCli(GitRepoCase):
         r = cli("review-branch", "--task", "I-42", "--worktree", str(self.repo), "--base", new_base)
         self.assertEqual(r.returncode, 0, r.stderr)
         d = json.loads(r.stdout)
-        # r1 은 앞 시도의 것이라 반복 지적으로 보지 않는다
-        self.assertEqual((d["action"], d["review_rounds"], d["round"]), ("fix_round", 1, 3))
+        # r1 은 앞 시도의 것이라 세지 않는다
+        self.assertEqual((d["action"], d["review_rounds"]), ("judge", 1))
 
     def test_missing_reviews_is_input_error(self):
         r = cli("review-branch", "--task", "I-42", "--worktree", str(self.repo), "--base", self.base)

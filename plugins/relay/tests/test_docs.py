@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """문서 정합성 — SKILL.md 가 부르는 relay_cli 서브커맨드가 실제로 있고, 표로 되돌아간 정책이 없는가."""
+import json
 import re
 import unittest
 
 from helpers import PLUGIN_ROOT
 
 import relay_cli
+from relaylib import judgment
 
 SKILL_DIR = PLUGIN_ROOT / "skills/relay"
 SKILL_MD = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
@@ -198,10 +200,30 @@ class SessionStructure(unittest.TestCase):
         # 판정 서브에이전트의 입출력 계약 (#23): 경로 입력, 스키마 검증, 판정 기록, judge 역할
         self.assertFalse((SKILL_DIR / "references" / "escalation.md").exists())
         stop = (SKILL_DIR / "references" / "stop.md").read_text(encoding="utf-8")
-        for phrase in ("model judge", "judgment validate", "judgment-schema.json", ".relay/judgments/I-<n>.jN.json",
+        for phrase in ("model judge", "judgment validate", "judgment branch", "judgment objection", "references/judge.md", ".relay/judgments/I-<n>.jN.json",
                        "Judged-by: claude/", "Relay-Done: I-<n>", "Agent 도구"):
             self.assertIn(phrase, stop)
         self.assertTrue((SKILL_DIR / "references" / "judgment-schema.json").exists())
+
+    def test_no_path_sends_unjudged_findings_to_the_implementer(self):
+        # 수정 라운드는 판정이 수용한 지적만 싣는다 (ADR 0012)
+        review_md = (SKILL_DIR / "references" / "review.md").read_text(encoding="utf-8")
+        self.assertIn("고칠 지적: index <judgment branch 의 accept>", review_md)
+        for gone in ("`escalate`", "spec_violation", "fix_impl", "another_round"):
+            self.assertNotIn(gone, SKILL)
+
+    def test_judge_md_example_and_every_decision(self):
+        judge = (SKILL_DIR / "references" / "judge.md").read_text(encoding="utf-8")
+        example = json.loads(judge.split("```json\n")[1].split("```")[0])
+        self.assertEqual(judgment.validate(example, "findings"), [])
+        for word in judgment.DECISIONS + judgment.BASES + judgment.RISKS:
+            self.assertIn("`%s`" % word, judge)
+
+    def test_reviewer_is_not_shown_past_judgments(self):
+        tmpl = (PLUGIN_ROOT / "templates" / "reviewer.md.tmpl").read_text(encoding="utf-8")
+        self.assertIn("':(exclude).relay/judgments'", tmpl)
+        self.assertNotIn("codex review", SKILL + tmpl)
+        self.assertIn("반박: I-<n>.rN.json#<index>", (PLUGIN_ROOT / "templates" / "implementer.md.tmpl").read_text(encoding="utf-8"))
 
     def test_relaunch_line_excepts_outcome_unknown_and_prompt_blocked(self):
         # 기동 실패로 분류해도 이 둘은 다시 띄우지 않는다 — 같은 Task 를 워커 둘이 하게 된다 (#159)
