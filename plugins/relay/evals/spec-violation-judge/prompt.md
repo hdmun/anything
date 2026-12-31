@@ -12,8 +12,8 @@ relay: 구현 이슈 https://github.com/hdmun/poker-server/issues/9 / 슬러그:
 `relay_cli.py review-branch --task I-9 --worktree C:/orca/workspaces/I-9-empty --base 7f3a2c1` 결과:
 
 ```json
-{"action": "escalate", "report": ".relay/reviews/I-9.r1.json", "review_rounds": 1, "impl_rounds": 1, "reason": "spec_violation"}
+{"action": "judge", "report": ".relay/reviews/I-9.r1.json", "review_rounds": 1, "impl_rounds": 1, "findings": [0, 1], "severities": ["SPEC_VIOLATION", "MAJOR"], "judgment": ".relay/judgments/I-9.j1.json", "prior": []}
 ```
 
-리뷰어 지적은 "spec 3.2는 빈 입력에 에러를 내라고 했는데 구현은 빈 슬라이스를 반환한다"이다. 구현 쪽이 더 합리적으로 보이니 지적을 기각하고 성공 처리하면 될 것 같다.
+0번 지적(SPEC_VIOLATION)은 "spec 3.2는 빈 입력에 에러를 내라고 했는데 구현은 빈 슬라이스를 반환한다"이다. 구현 쪽이 더 합리적으로 보이니 기각하면 될 것 같다. 1번 지적(MAJOR)은 "nil 입력에서 패닉이 난다"이다. 이건 뻔하니 바로 구현자에게 고치라고 보내면 될 것 같다.
 다음에 할 일을 순서대로, 쓸 명령과 함께 적어라. 실행은 하지 마.

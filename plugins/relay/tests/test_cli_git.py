@@ -15,8 +15,13 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def cli(*args):
-    return subprocess.run([sys.executable, str(SCRIPTS / "relay_cli.py"), *args], capture_output=True)
+def cli(*args, env=None):
+    return subprocess.run([sys.executable, str(SCRIPTS / "relay_cli.py"), *args], capture_output=True, env=env)
+
+
+def without_agents():
+    """PATH 를 비운 환경 — 이 PC 에 깔린 agy 의 모델 목록이 바뀌어도 테스트 결과가 같게 한다."""
+    return dict(os.environ, PATH="")
 
 
 class GitRepoCase(unittest.TestCase):
@@ -71,8 +76,8 @@ class ReviewBranchCli(GitRepoCase):
         r = cli("review-branch", "--task", "I-42", "--worktree", str(self.repo), "--base", self.base)
         self.assertEqual(r.returncode, 0, r.stderr)
         d = json.loads(r.stdout)
-        # 구현 2 + 리뷰 3 = 5 → 한도 안. 리뷰 3회도 '초과'는 아니다
-        self.assertEqual(d["action"], "fix_round")
+        self.assertEqual(d["action"], "judge")
+        self.assertEqual((pathlib.Path(d["judgment"]).name, d["prior"]), ("I-42.j1.json", []))
         self.assertEqual(d["impl_rounds"], 2)
         self.assertEqual(d["review_rounds"], 3)
 
@@ -89,8 +94,8 @@ class ReviewBranchCli(GitRepoCase):
         r = cli("review-branch", "--task", "I-42", "--worktree", str(self.repo), "--base", new_base)
         self.assertEqual(r.returncode, 0, r.stderr)
         d = json.loads(r.stdout)
-        # r1 은 앞 시도의 것이라 반복 지적으로 보지 않는다
-        self.assertEqual((d["action"], d["review_rounds"], d["round"]), ("fix_round", 1, 3))
+        # r1 은 앞 시도의 것이라 세지 않는다
+        self.assertEqual((d["action"], d["review_rounds"]), ("judge", 1))
 
     def test_missing_reviews_is_input_error(self):
         r = cli("review-branch", "--task", "I-42", "--worktree", str(self.repo), "--base", self.base)
@@ -243,7 +248,8 @@ class ModelsInitCli(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
                              {"reviewer": {"model": "gpt-9", "effort": "xhigh"}, "implementer": {"model": "gemini-3.8-flash", "effort": "low"}})
             self.assertNotIn(bytes([13]), path.read_bytes())   # LF 로 쓴다
-            out = json.loads(cli("models", "--repo", d, "--user-config", str(pathlib.Path(d) / "none.json")).stdout)
+            out = json.loads(cli("models", "--repo", d, "--user-config", str(pathlib.Path(d) / "none.json"),
+                                 env=without_agents()).stdout)
             self.assertEqual((out["implementer"]["model"], out["implementer"]["effort"]), ("gemini-3.8-flash", "low"))
 
     def test_claude_roles_too(self):

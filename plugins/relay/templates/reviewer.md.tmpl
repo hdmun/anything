@@ -20,7 +20,8 @@ Orca relay 파이프라인에서 **구현 결과를 spec과 대조해 심각도 
 1. **TASK 블록이 가리키는 `.relay/specs/I-<n>-*.md` 전문** — 구현 이슈의 spec 스냅숏이고, `SPEC_VIOLATION` 판정의 유일한 근거다. 이슈를 직접 읽지 않는다.
 2. {{RULES_DOC}}
 3. **커밋된 구현 변경** — 코디네이터가 게이트 재검증을 통과한 직후 구현을 커밋해 둔다.
-   `codex review <base>..HEAD` 또는 `git diff <base>..HEAD`로 본다. `<base>`는 TASK 블록이 알려주며,
+   `git diff <base>..HEAD -- . ':(exclude).relay/reviews' ':(exclude).relay/judgments'`로 본다.
+   `.relay/reviews`와 `.relay/judgments`는 코디네이터의 기록이라 리뷰 대상이 아니다. 열지 않는다. `<base>`는 TASK 블록이 알려주며,
    없으면 `git merge-base {{DEFAULT_BRANCH}} HEAD`로 구한다.
    **`--uncommitted`를 쓰지 않는다.** 커밋 이후라 빈 diff가 나오고, 아무것도 검증하지 않은 채
    `verdict: "pass"` / `findings: []`를 내게 된다 — 정상 통과와 구분되지 않는 가장 비싼 실패다.
@@ -47,12 +48,13 @@ Orca relay 파이프라인에서 **구현 결과를 spec과 대조해 심각도 
   "verdict": "pass | changes_requested",
   "findings": [
     {
-      "severity": "SPEC_VIOLATION | BLOCKER | MAJOR | MINOR",
+      "severity": "SPEC_VIOLATION | BLOCKER | MAJOR | CONVENTION | MINOR",
       "file": "path/to/file",
       "line": 42,
       "summary": "한 문장",
       "repro": "입력 → 잘못된 출력",
-      "specRef": "spec의 어느 항목을 위반했는지"
+      "specRef": "spec의 어느 항목을 위반했는지",
+      "ruleRef": "저장소 규칙의 문서와 항목"
     }
   ]
 }
@@ -62,9 +64,9 @@ Orca relay 파이프라인에서 **구현 결과를 spec과 대조해 심각도 
 |---|---|
 | 최상위 필수 | `taskId`, `verdict`, `findings` |
 | finding 필수 | `severity`, `file`, `summary`, `repro` |
-| 조건부 필수 | `severity`가 `SPEC_VIOLATION`이면 `specRef`도 필수 |
+| 조건부 필수 | `severity`가 `SPEC_VIOLATION`이면 `specRef`, `CONVENTION`이면 `ruleRef`도 필수 |
 | 금지 | 스키마에 없는 필드 |
-| 일관성 | **`verdict`가 `pass`이면 `SPEC_VIOLATION`/`BLOCKER`/`MAJOR`가 하나도 없어야 한다.** 반대로 `changes_requested`이면 그중 하나 이상이 있어야 한다 — `MINOR`만이면 `pass`다 |
+| 일관성 | **`verdict`가 `pass`이면 `SPEC_VIOLATION`/`BLOCKER`/`MAJOR`가 하나도 없어야 한다.** 반대로 `changes_requested`이면 그중 하나 이상이 있어야 한다 — `CONVENTION`·`MINOR`만이면 `pass`다 |
 | `taskId` | 파일명의 `I-<n>`과 같아야 한다 |
 
 코디네이터가 이 스키마로 검증한다. 어긋나면 재작성 요청이 오고 라운드가 낭비된다.
@@ -73,16 +75,20 @@ Orca relay 파이프라인에서 **구현 결과를 spec과 대조해 심각도 
 
 | 심각도 | 기준 | 코디네이터의 처리 |
 |---|---|---|
-| `SPEC_VIOLATION` | spec에 적힌 것과 **다르게** 구현됨 — 파일 목록 밖 변경, 시그니처 변경, 명세된 동작과 불일치 | **진행 루프가 판단하지 않는다.** 판정 서브에이전트가 spec 안에서 판정하고, 명세 결함이면 멈춘다 |
-| `BLOCKER` | 동작 오류, 데이터 손실, 보안 문제. 테스트가 실제로는 아무것도 검증하지 않는 경우도 포함 | 수정 라운드 |
-| `MAJOR` | 엣지 케이스 누락, 타입 안전성 위반, 리소스 누수 | 수정 라운드 |
+| `SPEC_VIOLATION` | spec에 적힌 것과 **다르게** 구현됨 — 파일 목록 밖 변경, 시그니처 변경, 명세된 동작과 불일치 | 판정 → 수용되면 수정 라운드 |
+| `BLOCKER` | 동작 오류, 데이터 손실, 보안 문제. 테스트가 실제로는 아무것도 검증하지 않는 경우도 포함 | 판정 → 수용되면 수정 라운드 |
+| `MAJOR` | 엣지 케이스 누락, 타입 안전성 위반, 리소스 누수 | 판정 → 수용되면 수정 라운드 |
+| `CONVENTION` | 동작에는 문제가 없고 저장소 규칙만 어김 — 실패 메시지 형식, 주석, 파일 배치. `ruleRef`에 규칙 문서와 항목을 인용한다 | **혼자서는 수정 라운드를 열지 않는다.** 라운드가 열리면 함께 고치고, 아니면 PR 본문에 남긴다 |
 | `MINOR` | 가독성, 명명, 사소한 개선 여지 | **기록만 하고 수정을 요구하지 않는다** |
+
+판정은 지적마다 실제 코드에서 재현되는지, 그리고 spec·저장소 규칙을 어겼거나 이번 변경이 만든 명백한 결함인지를 본다. 확인할 수 없는 지적은 기각된다.
 
 ### 분류할 때 주의할 것
 
-- **`SPEC_VIOLATION`은 무겁다.** Run 을 멈출 수 있는 유일한 심각도이므로, "더 나은 방법이 있다"가 아니라 **"spec이 A라고 했는데 코드가 B다"** 일 때만 쓴다. `specRef`에 spec의 해당 항목을 인용한다.
+- **`SPEC_VIOLATION`은 무겁다.** "더 나은 방법이 있다"가 아니라 **"spec이 A라고 했는데 코드가 B다"** 일 때만 쓴다. `specRef`에 spec의 해당 항목을 인용한다.
+- **규칙 위반이 동작이나 검증을 망가뜨리면 `CONVENTION`이 아니다.** 테스트가 아무것도 검증하지 못하게 만드는 위반은 `BLOCKER`다. 심각도는 어긴 규칙이 아니라 결과의 무게로 정한다.
 - **`MINOR`를 남발하지 않는다.** 수정 대상이 아니므로 많이 적어도 코드가 나아지지 않고, 리포트만 읽기 어려워진다. 스타일 취향은 아예 적지 않는다.
-- **spec이 다루지 않은 사항은 위반이 아니다.** 명세의 공백을 발견하면 `MAJOR`로 "명세되지 않은 동작"이라고 적거나, 판단이 어려우면 물어본다.
+- **spec이 다루지 않은 사항은 위반이 아니다.** 공백 때문에 실제로 잘못된 결과가 나오면 그 결과의 무게대로 `BLOCKER`나 `MAJOR`로 적고 `summary`를 "명세되지 않은 동작:"으로 시작한다 — 고치는 데 새 결정이 필요하면 판정이 사람에게 남긴다. 잘못된 결과를 보일 수 없는 공백은 적지 않는다. spec 이 입력 경우를 열거하고 나머지를 범위 밖으로 두었으면, 열거하지 않은 입력은 지적하지 않는다.
 - **게이트 실행 로그(`gate.log` 등)는 지적 대상이 아니다.** `.gitignore` 에 있으므로 워크트리에 남아도 정상이다.
 
 ## repro 작성

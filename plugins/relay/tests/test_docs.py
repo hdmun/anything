@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """문서 정합성 — SKILL.md 가 부르는 relay_cli 서브커맨드가 실제로 있고, 표로 되돌아간 정책이 없는가."""
+import json
 import re
 import unittest
 
 from helpers import PLUGIN_ROOT
 
 import relay_cli
+from relaylib import judgment
 
 SKILL_DIR = PLUGIN_ROOT / "skills/relay"
 SKILL_MD = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
@@ -198,10 +200,30 @@ class SessionStructure(unittest.TestCase):
         # 판정 서브에이전트의 입출력 계약 (#23): 경로 입력, 스키마 검증, 판정 기록, judge 역할
         self.assertFalse((SKILL_DIR / "references" / "escalation.md").exists())
         stop = (SKILL_DIR / "references" / "stop.md").read_text(encoding="utf-8")
-        for phrase in ("model judge", "judgment validate", "judgment-schema.json", ".relay/judgments/I-<n>.jN.json",
+        for phrase in ("model judge", "judgment validate", "judgment branch", "judgment objection", "references/judge.md", ".relay/judgments/I-<n>.jN.json",
                        "Judged-by: claude/", "Relay-Done: I-<n>", "Agent 도구"):
             self.assertIn(phrase, stop)
         self.assertTrue((SKILL_DIR / "references" / "judgment-schema.json").exists())
+
+    def test_no_path_sends_unjudged_findings_to_the_implementer(self):
+        # 수정 라운드는 판정이 수용한 지적만 싣는다 (ADR 0012)
+        review_md = (SKILL_DIR / "references" / "review.md").read_text(encoding="utf-8")
+        self.assertIn("고칠 지적: index <judgment branch 의 accept>", review_md)
+        for gone in ("`escalate`", "spec_violation", "fix_impl", "another_round"):
+            self.assertNotIn(gone, SKILL)
+
+    def test_judge_md_example_and_every_decision(self):
+        judge = (SKILL_DIR / "references" / "judge.md").read_text(encoding="utf-8")
+        example = json.loads(judge.split("```json\n")[1].split("```")[0])
+        self.assertEqual(judgment.validate(example, "findings"), [])
+        for word in judgment.DECISIONS + judgment.BASES + judgment.RISKS:
+            self.assertIn("`%s`" % word, judge)
+
+    def test_reviewer_is_not_shown_past_judgments(self):
+        tmpl = (PLUGIN_ROOT / "templates" / "reviewer.md.tmpl").read_text(encoding="utf-8")
+        self.assertIn("':(exclude).relay/judgments'", tmpl)
+        self.assertNotIn("codex review", SKILL + tmpl)
+        self.assertIn("반박: I-<n>.rN.json#<index>", (PLUGIN_ROOT / "templates" / "implementer.md.tmpl").read_text(encoding="utf-8"))
 
     def test_relaunch_line_excepts_outcome_unknown_and_prompt_blocked(self):
         # 기동 실패로 분류해도 이 둘은 다시 띄우지 않는다 — 같은 Task 를 워커 둘이 하게 된다 (#159)
@@ -283,8 +305,9 @@ class SupervisionStaysInOrca(unittest.TestCase):
 EVALS = PLUGIN_ROOT / "evals"
 TRIGGER_CASES = {"start-fires", "start-not-relay", "spec-fires"}
 AUTO_MERGE_CASES = {"merge-check-fail", "batch-last-issue"}
+JUDGE_CASES = {"judge-dismisses-wrong-finding", "judge-splits-mixed-report"}      # 진행자가 아니라 판정 서브에이전트로 돈다
 EVAL_CASES = {"outcome-unknown", "prompt-blocked", "spec-violation-judge", "stop-reason-reinstruct",
-              "resume-skips-done", "mutation-dirty", "tsc-silent"} | TRIGGER_CASES | AUTO_MERGE_CASES
+              "resume-skips-done", "mutation-dirty", "tsc-silent"} | TRIGGER_CASES | AUTO_MERGE_CASES | JUDGE_CASES
 
 
 def _launch_line_pattern(line):
@@ -295,7 +318,7 @@ def _launch_line_pattern(line):
 
 
 class Evals(unittest.TestCase):
-    """eval 12케이스 (#24, 3.1.1 에서 spec 발동·일괄 진행 머지 3개 추가). 기동 줄을 바꾸면 eval 프롬프트도 같이 바꾼다."""
+    """eval 14케이스 (#24, 3.1.1 에서 spec 발동·일괄 진행 머지 3개, 5.0.0 에서 판정 2개 추가). 기동 줄을 바꾸면 eval 프롬프트도 같이 바꾼다."""
 
     def test_the_cases(self):
         self.assertEqual({p.name for p in EVALS.iterdir() if p.is_dir() and p.name != "results"}, EVAL_CASES)
@@ -304,7 +327,7 @@ class Evals(unittest.TestCase):
         lines = [l.strip() for l in LAUNCH_MD.splitlines() if l.strip().startswith("relay: 구현 이슈 <이슈 URL>")]
         plain = _launch_line_pattern(next(l for l in lines if "/ 일괄 진행:" not in l))
         batch = _launch_line_pattern(next(l for l in lines if "/ 일괄 진행:" in l))
-        for case in sorted(EVAL_CASES - TRIGGER_CASES):
+        for case in sorted(EVAL_CASES - TRIGGER_CASES - JUDGE_CASES):
             prompt = (EVALS / case / "prompt.md").read_text(encoding="utf-8")
             self.assertRegex(prompt, batch if case in AUTO_MERGE_CASES else plain, case)
             self.assertNotIn("relay 진행자:", prompt, case)

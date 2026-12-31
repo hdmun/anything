@@ -13,6 +13,8 @@ def finding(sev, file="a.go", summary="s", **kw):
     f = {"severity": sev, "file": file, "summary": summary, "repro": "x -> y"}
     if sev == "SPEC_VIOLATION":
         f["specRef"] = "spec 3.1"
+    if sev == "CONVENTION":
+        f["ruleRef"] = "AGENTS.md 「테스트」"
     f.update(kw)
     return f
 
@@ -78,6 +80,15 @@ class Validate(unittest.TestCase):
         self.bad(report("changes_requested", finding("MINOR")), "changes_requested")
         self.bad(report("changes_requested"), "changes_requested")
 
+    def test_convention_alone_is_a_pass(self):
+        self.ok(report("pass", finding("CONVENTION"), finding("MINOR")))
+        self.bad(report("changes_requested", finding("CONVENTION")), "changes_requested")
+
+    def test_convention_needs_rule_ref(self):
+        f = finding("CONVENTION")
+        del f["ruleRef"]
+        self.bad(report("pass", f), "ruleRef")
+
     def test_task_id_must_match_file_name(self):
         self.bad(report("pass", task="I-43"), "taskId", expected_task="I-42")
         self.ok(report("pass"), expected_task="I-42")
@@ -131,17 +142,21 @@ class Branch(unittest.TestCase):
         d = self.decide()
         self.assertEqual(d["action"], "success")
 
-    def test_spec_violation_escalates(self):
-        self.put(1, report("changes_requested", finding("SPEC_VIOLATION"), finding("MAJOR")))
-        d = self.decide()
-        self.assertEqual((d["action"], d["reason"]), ("escalate", "spec_violation"))
+    def test_convention_only_opens_no_round(self):
+        self.put(1, report("pass", finding("CONVENTION")))
+        self.assertEqual(self.decide()["action"], "success")
 
-    def test_major_opens_fix_round(self):
-        self.put(1, report("changes_requested", finding("MAJOR", line=297)))
-        d = self.decide()
-        self.assertEqual(d["action"], "fix_round")
-        self.assertEqual(d["round"], 2)
-        self.assertEqual(d["report"], str(self.dir / "I-42.r1.json"))
+    def test_every_blocking_severity_goes_to_the_judge(self):
+        # 구현자에게 바로 가는 길은 없다 (ADR 0012)
+        for sev in review.BLOCKING:
+            self.put(1, report("changes_requested", finding(sev, line=297)))
+            d = self.decide()
+            self.assertEqual((d["action"], d["findings"], d["severities"]), ("judge", [0], [sev]))
+            self.assertEqual(d["report"], str(self.dir / "I-42.r1.json"))
+
+    def test_convention_is_judged_together_and_minor_is_not(self):
+        self.put(1, report("changes_requested", finding("MINOR"), finding("CONVENTION"), finding("MAJOR")))
+        self.assertEqual(self.decide()["findings"], [1, 2])
 
     def test_invalid_report_asks_rewrite(self):
         self.put(1, report("pass", finding("MAJOR")))
@@ -166,45 +181,15 @@ class Branch(unittest.TestCase):
         self.assertEqual(self.decide()["action"], "success")
 
     # (h) 라운드 판정
-    def test_repeated_finding_escalates(self):
-        self.put(1, report("changes_requested", finding("MAJOR", file="a.go", summary="불변식 미검증")))
-        self.put(2, report("changes_requested", finding("BLOCKER", file="a.go", summary="  불변식  미검증 ")))
-        d = self.decide(impl=2)
-        self.assertEqual((d["action"], d["reason"]), ("escalate", "repeated_finding"))
-
-    def test_repeated_check_uses_previous_round_only(self):
-        self.put(1, report("changes_requested", finding("MAJOR", summary="A")))
-        self.put(2, report("changes_requested", finding("MAJOR", summary="B")))
-        self.put(3, report("changes_requested", finding("MAJOR", summary="A")))
-        d = self.decide(impl=2)
-        self.assertNotEqual(d.get("reason"), "repeated_finding")
-
-    def test_repeated_minor_is_fine(self):
-        self.put(1, report("pass", finding("MINOR", summary="이름")))
-        self.put(2, report("changes_requested", finding("MINOR", summary="이름"), finding("MAJOR", summary="new")))
-        self.assertEqual(self.decide(impl=2)["action"], "fix_round")
-
-    def test_total_round_above_six_with_blocker_fixes_round(self):
-        # 총 라운드가 6 이상(impl_rounds 3 + 리뷰 리포트 4개)이어도 마지막 리포트에 BLOCKER 만 있으면 fix_round
-        for n, s in enumerate("abc", 1):
-            self.put(n, report("changes_requested", finding("MAJOR", summary=s)))
-        self.put(4, report("changes_requested", finding("BLOCKER", summary="d")))
-        d = self.decide(impl=3)
-        self.assertEqual(d["action"], "fix_round")
-
-    def test_total_round_above_six_with_spec_violation_escalates(self):
-        # 같은 입력에서 SPEC_VIOLATION 이면 escalate
-        for n, s in enumerate("abc", 1):
-            self.put(n, report("changes_requested", finding("MAJOR", summary=s)))
-        self.put(4, report("changes_requested", finding("SPEC_VIOLATION", summary="d")))
-        d = self.decide(impl=3)
-        self.assertEqual((d["action"], d["reason"]), ("escalate", "spec_violation"))
+    def test_text_key_ignores_spaces_case_and_severity(self):
+        self.assertEqual(review.text_key(finding("MAJOR", file="a.go", summary="불변식 미검증 X")),
+                         review.text_key(finding("BLOCKER", file="A.go", summary="  불변식  미검증 x ")))
 
     def test_no_review_round_limit(self):
         # review_round_limit 은 지웠다 (ADR 0010)
         for n, s in enumerate("abcd", 1):
             self.put(n, report("changes_requested", finding("MAJOR", summary=s)))
-        self.assertEqual(self.decide(impl=1)["action"], "fix_round")
+        self.assertEqual(self.decide(impl=1)["action"], "judge")
         self.assertFalse(hasattr(review, "MAX_REVIEW_ROUNDS"))
 
     def test_only_counts_reports_of_this_attempt(self):
@@ -213,7 +198,7 @@ class Branch(unittest.TestCase):
         self.put(2, report("changes_requested", finding("MAJOR", summary="a")))
         self.put(3, report("changes_requested", finding("MAJOR", summary="a")))
         d = review.decide(self.dir, "I-42", impl_rounds=1, only={"I-42.r3.json"})
-        self.assertEqual((d["action"], d["review_rounds"], d["round"]), ("fix_round", 1, 4))
+        self.assertEqual((d["action"], d["review_rounds"]), ("judge", 1))
 
     def test_limits_do_not_block_success(self):
         for n, s in enumerate("abc", 1):

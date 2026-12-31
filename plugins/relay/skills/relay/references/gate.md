@@ -15,6 +15,17 @@ python "$RELAY/scripts/relay_cli.py" commit-guard --worktree <worktree> --base <
 - 종료코드 1이면 귀속 트레일러(`Implemented-by:`/`Reviewed-by:`)가 없는 커밋이 stderr에 나온다. **이력을 그대로 둔 채**(이력이 증거다) 워커를 `worker-keep-open` 으로 남기고 멈춤 보고 — (h).
 - 리뷰 워커의 `worker_done` 뒤에도 같은 검사를 한다.
 
+**구현 워커면 셀프 체크에 빠진 항목이 있는지 본다.** 체크리스트가 없는 저장소면 그대로 통과한다.
+
+```bash
+python "$RELAY/scripts/relay_cli.py" self-check --task I-<n> --worktree <worktree> ; echo "exit=$?"
+```
+
+- 종료코드 1이면 구현 dispatch 에 stderr 를 그대로 `send` 해 **한 번만** 돌려보낸다(방법은 `review.md` 「수정 라운드」). 라운드로 세지 않는다. 두 번째도 1이면 게이트로 가고, PR 본문 `warnings:` 에 `셀프 체크 빠짐: I-<n>` 을 적는다.
+- 진행자는 빠진 항목만 본다. 적힌 내용이 맞는지는 판단하지 않는다. 통과한 결과는 명령이 워크트리 밖으로 치운다 — 리뷰어에게 넘기거나 알리지 않는다.
+
+**게이트를 다시 돌리는 이유**
+
 - 이유 1: 워커의 자체 보고를 신뢰하되 검증한다.
 - 이유 2: 셸 명령이라 LLM 토큰을 쓰지 않는다 — 사실상 공짜다.
 - 이유 3: **게이트를 통과하지 못한 코드를 리뷰 워커에게 넘기면 codex 토큰이 낭비된다.**

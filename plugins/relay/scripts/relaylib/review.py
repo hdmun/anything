@@ -4,19 +4,19 @@
 decide() 는 결정만 돌려준다. 그 결정을 orca 명령으로 옮기는 일은 SKILL.md 가 한다 (ADR 0001).
 
   success   게이트·리뷰 통과. 리포트 커밋(Relay-Done 트레일러) 후 다음 태스크
-  fix_round 구현 dispatch 에 send 로 수정 라운드 (g)
-  escalate  spec_violation·repeated_finding — 멈춤 보고 (h)
+  judge     라운드를 열 지적이 있다 — 판정 서브에이전트가 지적마다 정한 뒤에만 다음으로 간다 (h, ADR 0012)
   rewrite   리포트 형식 위반 — 리뷰어에게 재작성 요구
 """
 import json
 import pathlib
 import re
 
-SEVERITIES = ("SPEC_VIOLATION", "BLOCKER", "MAJOR", "MINOR")
-BLOCKING = ("SPEC_VIOLATION", "BLOCKER", "MAJOR")
+SEVERITIES = ("SPEC_VIOLATION", "BLOCKER", "MAJOR", "CONVENTION", "MINOR")
+BLOCKING = ("SPEC_VIOLATION", "BLOCKER", "MAJOR")          # 라운드를 열 수 있는 심각도. CONVENTION 은 혼자서는 열지 않는다
 VERDICTS = ("pass", "changes_requested")
 TOP_REQUIRED = ("taskId", "verdict", "findings")
-FINDING_FIELDS = ("severity", "file", "line", "summary", "repro", "specRef")
+JUDGED = ("SPEC_VIOLATION", "BLOCKER", "MAJOR", "CONVENTION")   # 판정에 넘기는 심각도. MINOR 는 기록만 한다
+FINDING_FIELDS = ("severity", "file", "line", "summary", "repro", "specRef", "ruleRef")
 FINDING_REQUIRED = ("severity", "file", "summary", "repro")
 
 REPORT_RE = re.compile(r"^(I-[a-z0-9-]+)\.r(\d+)\.json$")   # ADR 0007 — 옛 T-NNN 리포트는 맞지 않아 무시된다
@@ -53,7 +53,7 @@ def validate(r, expected_task=None):
     if r.get("verdict") == "pass" and blocking:
         errs.append("verdict 가 pass 인데 %s 가 있다" % "/".join(sorted(blocking)))
     if r.get("verdict") == "changes_requested" and not blocking:
-        errs.append("verdict 가 changes_requested 인데 SPEC_VIOLATION/BLOCKER/MAJOR 가 없다 — MINOR 만이면 pass")
+        errs.append("verdict 가 changes_requested 인데 SPEC_VIOLATION/BLOCKER/MAJOR 가 없다 — CONVENTION·MINOR 만이면 pass")
     return errs
 
 
@@ -64,13 +64,15 @@ def _validate_finding(f):
     errs += ["스키마에 없는 필드: %s" % k for k in f if k not in FINDING_FIELDS]
     if "severity" in f and f["severity"] not in SEVERITIES:
         errs.append("severity 값이 잘못됐다: %r" % (f["severity"],))
-    for k in ("file", "summary", "repro", "specRef"):
+    for k in ("file", "summary", "repro", "specRef", "ruleRef"):
         if k in f and not isinstance(f[k], str):
             errs.append("%s 가 문자열이 아니다" % k)
     if "line" in f and (isinstance(f["line"], bool) or not isinstance(f["line"], int)):
         errs.append("line 이 정수가 아니다")
     if f.get("severity") == "SPEC_VIOLATION" and "specRef" not in f:
         errs.append("SPEC_VIOLATION 에는 specRef 가 필수다")
+    if f.get("severity") == "CONVENTION" and "ruleRef" not in f:
+        errs.append("CONVENTION 에는 ruleRef 가 필수다 — 어긴 규칙의 문서와 항목")
     return errs
 
 
@@ -101,13 +103,14 @@ def reports(reviews_dir, task, only=None):
     return sorted(out)
 
 
-def _norm(s):
-    return " ".join(str(s).split()).lower()
+def judged_indices(r):
+    """판정에 넘길 지적의 번호(findings 배열의 0부터 순서)."""
+    return [i for i, f in enumerate(r["findings"]) if f["severity"] in JUDGED]
 
 
-def _blocking_keys(r):
-    return {(_norm(f.get("file", "")), _norm(f.get("summary", "")))
-            for f in r.get("findings", []) if isinstance(f, dict) and f.get("severity") in BLOCKING}
+def text_key(f):
+    """같은 지적인지 글자로 비교하는 키 — 공백·대소문자·심각도는 보지 않는다."""
+    return tuple(" ".join(str(f.get(k, "")).split()).lower() for k in ("file", "summary"))
 
 
 def _d(action, **kw):
@@ -119,7 +122,7 @@ def decide(reviews_dir, task, impl_rounds, only=None):
     found = reports(reviews_dir, task, only)
     if not found:
         raise ReviewError("%s 의 리뷰 리포트가 없다: %s/%s.r*.json" % (task, reviews_dir, task))
-    n, path = found[-1]
+    path = found[-1][1]
     base = {"report": str(path), "review_rounds": len(found), "impl_rounds": impl_rounds}
 
     r, errs = load_report(path)
@@ -130,11 +133,5 @@ def decide(reviews_dir, task, impl_rounds, only=None):
     if not sevs & set(BLOCKING):
         return _d("success", **base)
 
-    if "SPEC_VIOLATION" in sevs:
-        return _d("escalate", **base, reason="spec_violation")
-    if len(found) >= 2:
-        prev, _ = load_report(found[-2][1])
-        if prev and _blocking_keys(prev) & _blocking_keys(r):
-            return _d("escalate", **base, reason="repeated_finding")
-    return _d("fix_round", **base, round=n + 1,
-                severities=sorted(sevs & set(BLOCKING), key=SEVERITIES.index))
+    return _d("judge", **base, findings=judged_indices(r),
+              severities=sorted(sevs & set(JUDGED), key=SEVERITIES.index))

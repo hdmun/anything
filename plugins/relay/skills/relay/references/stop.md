@@ -2,14 +2,16 @@
 
 > 이 파일은 SKILL.md의 단계 절차 중 일부다. SKILL.md의 불변식과 함께 읽는다. (판정·멈춤)
 
-목차: 트리거 표 / 판정 서브에이전트(띄운다·검증한다·판정대로 한다) / 멈춤 보고(유출 검사) / 시도와 라운드
+목차: 트리거 표 / 판정 서브에이전트(띄운다·분기를 묻는다·커밋한다·반박) / 멈춤 보고(유출 검사) / 시도와 라운드
 
-진행자는 spec 을 스스로 해석하지 않는다. spec 판단이 필요한 셋은 **판정 서브에이전트**에 맡기고, 그 밖에 혼자 풀 수 없는 것은 **멈춤 보고**를 남기고 끝난다(ADR 0005·0008). 물어볼 위 세션은 없다.
+진행자는 지적이 맞는지 정하지 않고 spec 을 스스로 해석하지 않는다. 아래 셋은 **판정 서브에이전트**에 맡기고, 그 밖에 혼자 풀 수 없는 것은 **멈춤 보고**를 남기고 끝난다(ADR 0005·0008·0012). 물어볼 위 세션은 없다.
 
 | 트리거 | 처리 |
 |---|---|
-| `review-branch`의 `escalate` — `spec_violation`, `repeated_finding` | 판정 |
-| 워커의 spec 해석 `question` | 판정 |
+| `review-branch`의 `judge` — 수정 라운드를 열 지적이 있다 | 판정 (`findings`) |
+| 구현자의 `반박:` | 판정 (`objection`) |
+| 워커의 spec 해석 `question` | 판정 (`question`) |
+| `judgment branch`의 `stop` — 위험한데 spec 에 없는 결정이 필요하다, 같은 지적이 거듭 나온다 | 멈춤 보고 |
 | 워커의 `escalation`(`stopReason`이면 다시 지시한 뒤 두 번째), spec 해석이 아닌 질문 중 진행자가 답할 수 없는 것 | 멈춤 보고 |
 | `doctor`·`handoff-check` `FAIL`, 스냅숏 `author_not_trusted`, 빨간 기준선 | 멈춤 보고 — (c) |
 | `publish`의 `stop` | 멈춤 보고 (브랜치·워크트리는 남긴다) |
@@ -30,51 +32,65 @@ python "$RELAY/scripts/relay_cli.py" model judge
 ```
 
 - `launch` 의 `model`·`effort` 를 **Agent 도구**의 `model`·`effort` 에 그대로 준다. `human / judge_model_invalid` 면 설정의 `judge.model` 이 Agent 도구 별칭이 아니다 — 멈춤 보고.
-- 프롬프트는 **경로를 넘긴다.** 본문으로 넘기는 것은 워커 `question` 텍스트뿐이다.
+- 프롬프트는 **경로를 넘긴다.** 본문으로 넘기는 것은 워커의 질문·반박 원문뿐이다. 지적에 대한 진행자의 의견은 적지 않는다.
 
   ```
-  relay 판정: <사유> / I-<n>
+  relay 판정: <findings|objection|question> / I-<n>
+  먼저 읽는다: <$RELAY>/skills/relay/references/judge.md — 판정 기준과 출력 형식
   워크트리: <worktree> / base: <base>
   spec: <worktree>/.relay/specs/I-<n>-<슬러그>.md
-  리뷰: <worktree>/.relay/reviews/I-<n>.rN.json   (repeated_finding 이면 직전 리포트도)
-  질문: <워커 question 원문>                     (question 일 때만)
-  형식: <$RELAY>/skills/relay/references/judgment-schema.json 의 JSON 하나만 돌려준다.
-  규칙: 읽기만 한다 — 파일 수정·커밋·워커 메시지 금지. diff 는 git -C <worktree> diff <base>..HEAD 로 직접 본다.
-        판정은 spec 안에서만 한다. spec 이 틀렸거나, spec 에 없는 새 결정이 필요하거나, 태스크를 쪼개야 하면 stop.
+  리뷰: <worktree>/.relay/reviews/I-<n>.rN.json — index <review-branch 의 findings>   (findings·objection)
+  이전 판정: <결정기의 prior 경로들 | 없음>                                        (findings·objection)
+  원문: <워커의 질문 또는 반박>                                                    (question·objection)
   ```
 
-### 2. 검증한다
+### 2. 분기를 묻는다
 
-받은 JSON 을 파일로 쓰고 검증한다 — `spec_violation`·`repeated_finding` 은 `.relay/judgments/I-<n>.jN.json`(N 은 그 태스크의 판정 번호, 1부터), `question` 은 워크트리 밖 임시 파일.
+**`findings`·`objection`** — 받은 JSON 을 결정기가 준 `judgment` 경로(`.relay/judgments/I-<n>.jN.json`)에 그대로 쓰고 묻는다.
 
 ```bash
-python "$RELAY/scripts/relay_cli.py" judgment validate <파일> --reason <사유> ; echo "exit=$?"
+python "$RELAY/scripts/relay_cli.py" judgment branch <worktree>/.relay/judgments/I-<n>.jN.json --worktree <worktree> --base <base>
+# {"action": "fix_round", "judgment": …, "review": "I-9.r1.json", "round": 2, "accept": [0], "dismiss": [1], "defer": []}
 ```
 
-- 종료코드 1이면 stderr 오류를 붙여 **한 번만** 다시 부른다. 또 실패하면 멈춤 보고.
+| `action` | 할 일 |
+|---|---|
+| `rewrite` | `errors` 를 붙여 서브에이전트를 **한 번만** 다시 부르고 같은 파일에 덮어쓴다. 또 `rewrite` 면 멈춤 보고 |
+| `fix_round` | 판정 기록 커밋 → 수정 라운드 — (g). `accept` 의 지적만 보낸다 |
+| `success` | 판정 기록 커밋(`Relay-Done`) → 태스크 성공, 다음 태스크. 재리뷰하지 않는다 |
+| `reply` | 반박의 답 — 아래 「반박」 |
+| `stop` | 판정 기록 커밋 → 구현·리뷰 워커를 둘 다 `worker-keep-open` 으로 남긴다 → 멈춤 보고. 첫 줄은 `stop_summary` |
 
-### 3. 판정대로 한다
+**`question`** — 받은 JSON 을 워크트리 밖 임시 파일에 쓰고 `judgment validate <파일> --reason question` 으로 본다. 종료코드 1 이면 위 `rewrite` 처럼 한다. `answer` 면 `instruction` 을 근거(`rationale`)째 `reply` 하고, `stop` 이면 `stop_summary` 로 멈춤 보고를 한다. 커밋하지 않는다.
 
-| `reason` | `decision` | 진행자가 할 일 |
-|---|---|---|
-| `spec_violation` | `fix_impl` | 판정 기록 커밋 → 수정 라운드 — (g). `instruction` 을 수정 지시에 넣는다 |
-| `spec_violation` | `dismiss` | 판정 기록 커밋(`Relay-Done`) → 태스크 성공, 다음 태스크 |
-| `repeated_finding` | `another_round` | 판정 기록 커밋 → 수정 라운드 — (g). `instruction` 을 넣는다 |
-| `repeated_finding` | `accept` | 판정 기록 커밋(`Relay-Done`) → 태스크 성공, 다음 태스크 |
-| `question` | `answer` | 커밋하지 않는다. `instruction` 을 근거(`rationale`)째 워커에 `reply` 한다 — 구현자가 같은 워크트리에서 작업 중이다 |
-| 어느 사유든 | `stop` | (`question` 이 아니면 판정 기록 커밋 후) 멈춤 보고. 첫 줄은 `stop_summary` |
+### 3. 판정 기록을 커밋한다
 
-판정 기록 커밋은 결과와 상관없이 남긴다(`stop` 포함 — 증거다). 형식:
+결과와 상관없이 남긴다(`stop` 포함 — 증거다).
 
 ```
-judge(I-<n>): jN <decision>
+judge(I-<n>): jN <action>
 
 Judged-by: claude/<Agent 도구가 띄운 모델>
-Relay-Done: I-<n>        ← dismiss·accept 일 때만
+Relay-Done: I-<n>        ← success 일 때만
 ```
 
 - `Relay-Done` 이 있으면 재개 때 `resume` 이 그 태스크를 건너뛴다(ADR 0010).
-- `Judged-by:` 는 귀속 트레일러다 — `commit-guard` 가 진행자 커밋으로 받는다. 기각 근거(`dismiss`·`accept` 의 `instruction`)는 PR 본문에 모은다 — (i).
+- `Judged-by:` 는 귀속 트레일러다 — `commit-guard` 가 진행자 커밋으로 받는다.
+- 기각·보류한 지적은 PR 을 열 때 `judgment notes` 가 본문에 옮긴다 — (i).
+
+### 반박
+
+구현자는 수용된 지적을 고치기 전에 `반박: <리포트>#<index>` 로 시작하는 `ask` 를 보낼 수 있다. 원문을 워크트리 밖 임시 파일에 쓰고 묻는다.
+
+```bash
+python "$RELAY/scripts/relay_cli.py" judgment objection --task I-<n> --worktree <worktree> --base <base> --body-file <파일>
+```
+
+- `answer` → `text` 를 그대로 `reply` 한다. 판정하지 않는다.
+- `judge` → 위 1·2 를 `objection` 으로 돈다. `reply` 가 나오면 결정과 그 `rationale`, 그리고 `고칠 지적: <remaining>` 을 `reply` 한다. `remaining` 이 비면 `고칠 지적: 없음. 바꾼 것 없이 worker_done 을 보낸다` 로 답한다.
+- **반박의 판정 기록은 구현자의 `worker_done` 뒤에 커밋한다** — 그 전에는 구현자가 같은 워크트리에서 일하고 있다.
+  - `remaining` 이 비었고 `git -C <worktree> status --porcelain` 에 판정 기록 말고 바뀐 것이 없으면, 그 커밋에 `Relay-Done` 을 붙이고 태스크를 성공으로 끝낸다.
+  - 그 밖에는 `Relay-Done` 없이 커밋하고 (f) 로 간다.
 
 ## 멈춤 보고
 

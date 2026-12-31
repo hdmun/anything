@@ -13,7 +13,7 @@ python "$RELAY/scripts/relay_cli.py" merge-check --issue <구현 이슈 URL> --w
 ```
 
 - 종료코드 1 이면 멈춤 보고(PR 은 연 채) 「머지 조건 어긋남: <FAIL 검사 이름들>」 — (h).
-- 머지를 막지 않는 것(기록만): 판정 `dismiss`·`accept`(PR 본문 「기각한 지적」), `MINOR` 만 남은 리뷰(「남은 MINOR」), doctor `WARN`(`warnings:`), 도중의 사람 개입 이력.
+- 머지를 막지 않는 것(기록만): 고치지 않고 남긴 지적(PR 본문 「사람이 정할 것」·「기각한 지적」·「고치지 않은 규칙 위반」·「남은 MINOR」), doctor `WARN`(`warnings:`), 도중의 사람 개입 이력.
 
 ## 2. 머지 직전 (횟수 제한 없음)
 

@@ -8,9 +8,9 @@
 | 진행자 | **진행자 세션** — handoff 가 이슈 워크트리에 띄우는 Claude Code 세션 (Opus·low) | Run 을 소유한다. 태스크마다 spec 스냅숏, 워커 기동, 게이트 재검증, 리뷰 분기. 모든 태스크 뒤 PR 하나 |
 | 구현자 | agy (Antigravity CLI) — 진행자의 워커 | spec 을 코드로 옮기고 게이트를 통과시킨다 |
 | 리뷰어 | codex — 진행자의 워커 | 커밋된 변경을 spec 과 대조해 심각도별 JSON 리포트를 낸다 |
-| 판정 | 진행자의 서브에이전트 (Opus·high) | SPEC_VIOLATION·반복 지적·spec 해석 질문을 spec 안에서만 판정한다 |
+| 판정 | 진행자의 서브에이전트 (Opus·high) | 수정 라운드를 열 지적마다 수용·기각·보류·멈춤을 정한다. 구현자의 반박과 spec 해석 질문에도 답한다 |
 
-설계는 드물고 짧지만 판단이 무겁고, 진행은 잦고 길지만 대부분 조건 분기다. 그래서 설계 세션은 handoff 뒤 끝나고, 진행은 effort 를 낮춘 진행자 세션이 맡는다. 드문 spec 판단만 effort 가 높은 판정 서브에이전트에 맡긴다. 감독(대기·무응답·정리)은 Orca 의 깨우기와 영수증을 따르고, relay 는 그 위의 정책만 더한다([ADR 0005](docs/adr/0005-design-session-hands-off-to-coordinator.md)·[0009](docs/adr/0009-supervision-follows-orca-wake.md)). 상태는 Orca(Run/Task/Dispatch), git(브랜치·트레일러), 트래커(구현 이슈)가 소유한다.
+설계는 드물고 짧지만 판단이 무겁고, 진행은 잦고 길지만 대부분 조건 분기다. 그래서 설계 세션은 handoff 뒤 끝나고, 진행은 effort 를 낮춘 진행자 세션이 맡는다. 드문 판단(리뷰 지적, spec 해석)만 effort 가 높은 판정 서브에이전트에 맡긴다. 감독(대기·무응답·정리)은 Orca 의 깨우기와 영수증을 따르고, relay 는 그 위의 정책만 더한다([ADR 0005](docs/adr/0005-design-session-hands-off-to-coordinator.md)·[0009](docs/adr/0009-supervision-follows-orca-wake.md)). 상태는 Orca(Run/Task/Dispatch), git(브랜치·트레일러), 트래커(구현 이슈)가 소유한다.
 
 ## 준비물
 
@@ -60,6 +60,12 @@ relay를 쓸 저장소에서 한 번 실행한다. 워커가 읽는 역할 파�
 | `.relay/roles/implementer.md`, `.relay/roles/reviewer.md` | 플러그인 `templates/` (공유 규범) + 저장소의 `.relay/roles.json` (게이트 명령 등 고유분) |
 | `.gitignore`의 `# >>> relay gate logs >>>` 블록 | `.relay/roles.json`의 `gate_logs` |
 
+**셀프 체크** — `.relay/roles.json` 의 `self_check` 에 자주 어기는 규칙을 한 줄씩 적으면, 구현자가 완료 보고 전에 자기 diff 와 하나씩 대조해 `파일:줄` 을 남긴다. 진행자는 빠진 항목이 있는지만 본다. 키가 없으면 이 단계를 건너뛴다. 린터나 테스트로 잡을 수 있는 규칙은 여기 말고 게이트에 넣는다.
+
+```json
+"self_check": ["테스트 실패 메시지에 입력과 기대값이 있다", "새 공개 함수에 문서 주석이 있다"]
+```
+
 역할 파일은 손으로 고치지 않는다. 공유 규범은 템플릿을, 저장소 고유분은 `.relay/roles.json`을 고치고 `--force`로 다시 만든다.
 워커는 `AGENTS.md`/`CLAUDE.md`의 링크를 통해서만 역할 파일에 도달하므로 링크를 걸어 둔다.
 
@@ -87,7 +93,8 @@ doctor (머신 점검) + handoff-check --issue <URL> (태스크 수·필수 절�
 ```
 doctor → handoff-check(태스크 목록) → 기준선 게이트 → run-create·task-create --deps → resume(어디서부터)
 태스크마다: snapshot → agy 기동(--worktree current) → 대기 → 게이트 재검증 → 구현 커밋
-          → diff-guard → codex 리뷰 → review-branch → pass 면 Relay-Done 트레일러, 다음 태스크
+          → diff-guard → codex 리뷰 → review-branch → 라운드를 열 지적이 없으면 Relay-Done 트레일러, 다음 태스크
+          → 있으면 판정 → 수용한 지적만 수정 라운드 (없으면 Relay-Done, 재리뷰 없음)
 모든 태스크 뒤: PR 하나 (부모·하위 이슈 Closes, trust remove) → 사람에게 보고
 ```
 
@@ -95,11 +102,14 @@ doctor → handoff-check(태스크 목록) → 기준선 게이트 → run-creat
 
 #### 판정과 멈춤 보고
 
-진행자는 spec 을 스스로 해석하지 않고, 이슈를 고치지 않는다([ADR 0008](docs/adr/0008-coordinator-never-edits-spec-stops-and-ends.md)).
+진행자는 지적이 맞는지 정하지 않고, spec 을 스스로 해석하지 않고, 이슈를 고치지 않는다([ADR 0008](docs/adr/0008-coordinator-never-edits-spec-stops-and-ends.md)·[0012](docs/adr/0012-every-round-opening-finding-is-judged.md)).
 
 | 상황 | 처리 |
 |---|---|
-| `SPEC_VIOLATION`, 같은 지적 반복, 구현자의 spec 해석 질문 | 판정 서브에이전트(`model judge`)가 spec 안에서 판정 → `.relay/judgments/I-<n>.jN.json` 커밋. spec 이 틀렸으면 `stop` |
+| `SPEC_VIOLATION`·`BLOCKER`·`MAJOR` 지적, 구현자의 반박 | 판정 서브에이전트(`model judge`)가 지적마다 정한다 → `.relay/judgments/I-<n>.jN.json` 커밋. 수용한 지적만 고친다 |
+| 고치려면 spec 에 없는 결정이 필요한 지적 | 데이터 손실·보안 문제·프로세스 중단이면 멈춤 보고, 아니면 PR 본문 「사람이 정할 것」 |
+| `CONVENTION`(규칙만 어긴 지적)·`MINOR` | 라운드를 열지 않는다. `CONVENTION` 은 라운드가 열리면 함께 판정한다. 남으면 PR 본문에 적는다 |
+| 구현자의 spec 해석 질문 | 판정 서브에이전트가 답한다. spec 으로 답이 안 나오면 멈춤 보고 |
 | 기동 실패 circuit-break, `outcome_unknown`, doctor FAIL 등 | 멈춤 보고 |
 | 워커가 확인창에 멈춤(`agent_prompt_blocked`) | 사람이 그 터미널에서 직접 처리한다(자동 응답 금지). 진행자는 기다린다 |
 
@@ -143,8 +153,9 @@ plugins/relay/
 - `snapshot`: spec 스냅숏 커밋
 - `resume`: 재개할 태스크 결정
 - `base-branch`: 기본 브랜치 결정 (`.relay/roles.json` 의 `default_branch`, 없으면 `main`)
-- `judgment`: 판정 결과 스키마 검증
+- `judgment`: 판정 검증(`validate`), 판정 뒤 분기(`branch`), 반박을 판정에 맡길지(`objection`), PR 본문에 남길 지적(`notes`)
 - `diff-guard` / `commit-guard`: 변경 및 커밋 규칙 검사
+- `self-check`: 구현자 셀프 체크에 빠진 항목이 있는지 검사
 - `review-branch` / `validate-review`: 리뷰 리포트 검증 및 분기
 - `model` / `models` / `models-init`: 모델·effort 설정
 - `roles`: 역할 파일 렌더링 및 드리프트 검증
@@ -160,7 +171,7 @@ plugins/relay/
    python -m unittest discover -s plugins/relay/tests
    ```
 
-2. `SKILL.md`나 `templates/`를 바꿨으면 버전을 올리기 전에 평가를 돌린다. 케이스 12개 × 3회 × 플러그인 있음/없음 = 72회 실행이라 비용이 든다.
+2. `SKILL.md`나 `templates/`를 바꿨으면 버전을 올리기 전에 평가를 돌린다. 케이스 14개 × 3회 × 플러그인 있음/없음 = 84회 실행이라 비용이 든다.
 
    ```bash
    cd plugins/relay
@@ -385,6 +396,15 @@ python "$P/scripts/relay_cli.py" models-init \
    `"passed": true` 면 설정대로 기동되고 `worker_done` 까지 왔다는 뜻이다. 같은 저장소의 설정을 바꾸지 않고 다른 값을 시험하려면 `--user-config <임시 파일>` 을 준다.
 
 커밋 트레일러 `Implemented-by: agy/<모델>` 은 `worker-start` 응답의 `launch.effective.model` 이다. agy 기본 모델로 띄워 그 값이 `null` 이면 agy 로그의 마지막 모델 라벨을 쓴다.
+
+## 5.0.0 으로 올리기
+
+5.0.0 은 리뷰 지적을 모두 판정한 뒤 수용한 것만 고친다([ADR 0012](docs/adr/0012-every-round-opening-finding-is-judged.md)). 판정 기록(`.relay/judgments/`)의 형식과 `review-branch` 의 `action` 이 바뀌어 4.x 와 섞어 쓸 수 없다.
+
+1. **relay Run 이 하나도 떠 있지 않아야 한다.** 진행 중인 태스크는 끝낸 뒤 올린다.
+2. 설정 디렉터리마다 플러그인을 갱신하고, 열려 있는 세션에서 `/reload-plugins` 를 한다(아래 4.0.0 의 2·3번과 같다).
+3. **저장소마다 역할 파일을 다시 만든다** — 위 「사용 중인 저장소 갱신」. 두 역할 파일과 `.gitignore` 블록이 모두 바뀐다. 옛 역할 파일로 돌리면 구현자가 기각된 지적까지 고친다.
+4. 자주 어기는 규칙이 있으면 3번 전에 `.relay/roles.json` 에 `self_check` 를 적는다. 없어도 된다.
 
 ## 4.0.0 으로 올리기 (다른 작업 경로·설정 디렉터리)
 

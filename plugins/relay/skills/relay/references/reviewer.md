@@ -43,7 +43,7 @@ python "$RELAY/scripts/relay_cli.py" diff-guard --worktree <worktree> --base <ba
   - Orca는 codex를 띄울 때 승인·샌드박스를 끄는 인자를 스스로 붙인다. 그래서 워커의 `worker_done` 전송이 샌드박스에 막히지 않는다(2026-11-02 실측 4/4). 직접 명령줄을 만들지 않는다.
   - 영수증은 구현 워커와 같이 읽는다 — `implementer.md` 3.
   - `agent_prompt_blocked`면 codex가 확인창에서 멈춘 것이다. 그 창은 사람이 터미널에서 직접 처리한다 — 사람을 부른다(SKILL.md 불변식). 업데이트 창이었다면 질문에 예방책(위 `check_for_update_on_startup = false`, `doctor`가 검사)을 함께 적는다.
-- **구현 워커와 같은 worktree를 쓴다.** 파이프라인이 순차라 충돌이 없다. (f)에서 게이트 통과 즉시 구현 커밋을 만들어두므로, 리뷰어는 `codex review <base>..HEAD`처럼 커밋된 범위를 본다 — `--uncommitted`를 전제하지 않는다.
+- **구현 워커와 같은 worktree를 쓴다.** 파이프라인이 순차라 충돌이 없다. (f)에서 게이트 통과 즉시 구현 커밋을 만들어두므로, 리뷰어는 커밋된 범위(`<base>..HEAD`)를 본다 — `--uncommitted`를 전제하지 않는다.
 - **그 `<base>`를 Task spec에 반드시 적는다.** 리뷰어는 base를 추측할 수 없고, 범위를 잘못 잡으면 **조용히 빈 diff를 보고 `pass`를 낸다.** 정상 통과와 구분되지 않으므로 이 파이프라인에서 가장 비싼 실패다. 스냅숏 커밋 직후에 적어둔 SHA를 그대로 넣는다((c) 태스크마다 1).
 - 저장소의 역할 파일(`.relay/roles/reviewer.md`)도 같은 전제로 맞춰져 있어야 한다. **커밋 정책을 바꿀 때 역할 파일을 함께 고치지 않으면 리뷰어가 `--uncommitted`로 빈 diff를 검증하게 된다**. `/relay:init --check`로 확인한다.
 - **기록하는 `model`은 영수증의 `launch.effective.model`이다** — 리뷰 리포트 커밋의 트레일러에 쓴다. 요청한 값이 아니라 Orca가 실제로 띄운 값이다.

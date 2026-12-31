@@ -13,6 +13,8 @@ import json
 import pathlib
 import re
 
+from relaylib import selfcheck
+
 VARS_PATH = ".relay/roles.json"
 ROLE_NAMES = ("implementer", "reviewer")
 BEGIN = "# >>> relay gate logs >>>"
@@ -21,6 +23,7 @@ STAMP_PREFIX = "<!-- relay-roles v"
 
 # 비어 있으면 역할 파일이 빈 규칙을 담게 되는 키
 REQUIRED_KEYS = ("rules_doc", "dep_rule", "gate_cmd_prose", "gate_cmd_raw", "review_focus")
+NO_SELF_CHECK = "이 저장소에는 체크리스트가 없다. 이 절을 건너뛰고 결과 파일도 쓰지 않는다."
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z_]+\}\}")
 
 
@@ -42,6 +45,10 @@ def load_vars(plugin_root, repo):
     bad = [k for k in REQUIRED_KEYS if not str(v.get(k, "")).strip()]
     if bad:
         raise RolesError("필수 키가 없거나 비어 있습니다: %s (%s)" % (", ".join(bad), vp))
+    try:
+        selfcheck.items(v)
+    except ValueError as e:
+        raise RolesError("%s (%s)" % (e, vp))
     pj = json.loads((pathlib.Path(plugin_root) / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
     v["version"] = pj["version"]
     return v
@@ -75,6 +82,7 @@ def render(template, v):
         "GATE_CMD_RAW": v.get("gate_cmd_raw", ""),
         "GATE_PREP": _line(v.get("gate_prep", "")),
         "ASK_EXTRA": _line(v.get("ask_extra", "")),
+        "SELF_CHECK": "\n".join("%d. %s" % x for x in enumerate(selfcheck.items(v), 1)) or NO_SELF_CHECK,
         "REVIEW_FOCUS": v.get("review_focus", ""),
         "DEFAULT_BRANCH": v.get("default_branch", "main"),
     }
@@ -93,7 +101,7 @@ def gitignore_text(old, logs):
         BEGIN,
         "# 게이트는 종료코드로 판정하므로 출력을 파일로 받는다. 그 산출물이 워크트리에",
         "# 남으면 리뷰에서 SPEC_VIOLATION 으로 잡힌다 (synapse T-004 실측).",
-    ] + list(logs) + [END])
+    ] + list(logs) + ["# 구현자 셀프 체크 결과. 진행자가 확인하고 치운다.", selfcheck.RESULT_REL, END])
     if BEGIN in old and END in old:
         pre, rest = old.split(BEGIN, 1)
         _, post = rest.split(END, 1)

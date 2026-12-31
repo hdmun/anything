@@ -15,8 +15,12 @@
   python relay_cli.py batch-report --issue <URL> --list "<필드 값>" --out <파일>   (결정기 — 일괄 진행 완료 보고)
   python relay_cli.py resume --worktree <dir> --tasks I-<a>,I-<b> [--base-branch <기본 브랜치>]   (결정기 — 재개: 다음 태스크)
   python relay_cli.py base-branch [--repo <dir>]                        (결정기 — 기본 브랜치: .relay/roles.json 의 default_branch, 없으면 main)
-  python relay_cli.py judgment validate <판정.json> [--reason spec_violation|repeated_finding|question]   (검사기)
+  python relay_cli.py judgment validate <판정.json> [--reason findings|objection|question]   (검사기 — 모양만)
+  python relay_cli.py judgment branch <I-<n>.jN.json> --worktree <dir> --base <sha>   (결정기 — 판정 뒤 다음 행동)
+  python relay_cli.py judgment objection --task I-<n> --worktree <dir> --base <sha> --body-file <반박>   (결정기 — 반박을 판정에 맡길지)
+  python relay_cli.py judgment notes --worktree <dir> --tasks I-<a>,I-<b> --body-file <PR 본문>   (결정기 — 고치지 않은 지적을 PR 본문에 붙인다)
   python relay_cli.py commit-guard --worktree <dir> --base <sha>        (검사기)
+  python relay_cli.py self-check --task I-<n> --worktree <dir>          (검사기 — 구현자 셀프 체크에 빠진 항목이 있는지)
   python relay_cli.py model designer|coordinator|implementer|reviewer|judge [--repo <dir>] [--user-config <file>] [--config <codex toml>]   (결정기)
   python relay_cli.py models [--repo <dir>] [--user-config <file>]      (결정기 — 역할 전부 한눈에)
   python relay_cli.py models-init [--repo <dir> | --user] [--<역할>-model M] [--<역할>-effort E] ...
@@ -39,7 +43,7 @@ import pathlib
 import subprocess
 import sys
 
-from relaylib import batch, doctor, handoff, issue, judgment, leak, merge, models, orca, resume, review, roles, smoke, trust, verified
+from relaylib import batch, doctor, handoff, issue, judgment, leak, merge, models, orca, resume, review, roles, selfcheck, smoke, trust, verified
 
 
 class InputError(Exception):
@@ -129,16 +133,28 @@ def _impl_rounds(worktree, base):
 
 
 def cmd_review_branch(a):
-    reviews = a.reviews or str(pathlib.Path(a.worktree) / ".relay" / "reviews")
-    return _emit(review.decide(reviews, a.task, _impl_rounds(a.worktree, a.base), _reports_since(a.worktree, a.base, reviews)))
+    reviews = a.reviews or _reviews_dir(a.worktree)
+    d = review.decide(reviews, a.task, _impl_rounds(a.worktree, a.base), _added_since(a.worktree, a.base, reviews))
+    if d["action"] == "judge":
+        judgments = _judgments_dir(a.worktree)
+        d.update(judgment.slot(judgments, a.task, _added_since(a.worktree, a.base, judgments)))
+    return _emit(d)
 
 
-def _reports_since(worktree, base, reviews):
-    """base..HEAD 에서 생긴 리포트 이름 — 재개한 태스크는 라운드를 처음부터 센다(ADR 0010).
+def _reviews_dir(worktree):
+    return str(pathlib.Path(worktree) / ".relay" / "reviews")
 
-    리포트는 커밋하기 전에 분기하므로 아직 추적되지 않은 파일도 센다.
+
+def _judgments_dir(worktree):
+    return str(pathlib.Path(worktree) / ".relay" / "judgments")
+
+
+def _added_since(worktree, base, folder):
+    """base..HEAD 에서 folder 에 생긴 파일 이름 — 재개한 태스크는 라운드를 처음부터 센다(ADR 0010).
+
+    리포트와 판정은 커밋하기 전에 분기하므로 아직 추적되지 않은 파일도 센다.
     """
-    rel = pathlib.Path(reviews)
+    rel = pathlib.Path(folder)
     try:
         rel = rel.resolve().relative_to(pathlib.Path(worktree).resolve())
     except ValueError:
@@ -170,11 +186,45 @@ def cmd_resume(a):
 ATTRIBUTION_KEYS = ("Implemented-by", "Reviewed-by", "Judged-by")
 
 
-def cmd_judgment(a):
+def cmd_judgment_validate(a):
     errs = judgment.check_file(a.path, a.reason)
     for e in errs:
         print(e, file=sys.stderr)
     return 1 if errs else 0
+
+
+def _judgment_scope(worktree, base):
+    """이번 시도(base 이후)의 폴더와 파일 이름 — judgment 의 함수들이 받는 인자."""
+    reviews, judgments = _reviews_dir(worktree), _judgments_dir(worktree)
+    return reviews, judgments, _added_since(worktree, base, judgments), _added_since(worktree, base, reviews)
+
+
+def cmd_judgment_branch(a):
+    reviews, judgments, only, only_reviews = _judgment_scope(a.worktree, a.base)
+    return _emit(judgment.branch(reviews, judgments, a.path, only, only_reviews))
+
+
+def cmd_judgment_objection(a):
+    _reviews, judgments, only, _only_reviews = _judgment_scope(a.worktree, a.base)
+    text = pathlib.Path(a.body_file).read_text(encoding="utf-8-sig")
+    return _emit(judgment.objection(judgments, a.task, text, only))
+
+
+def cmd_judgment_notes(a):
+    per_task = []
+    for t in [t.strip() for t in a.tasks.split(",") if t.strip()]:
+        # 태스크의 base 는 마지막 스냅숏 커밋이다 — 재개 전 시도의 판정은 옮기지 않는다
+        base = _git(a.worktree, "log", "-1", "--format=%H", "--", ":(glob).relay/specs/%s-*.md" % t).strip()
+        if not base:
+            raise InputError("%s 의 spec 스냅숏 커밋이 없다" % t)
+        reviews, judgments, only, only_reviews = _judgment_scope(a.worktree, base)
+        if only_reviews:
+            per_task.append(judgment.notes(reviews, judgments, t, only, only_reviews))
+    text = judgment.render_notes(per_task)
+    if text:
+        with open(a.body_file, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n" + text)
+    return _emit({"action": "notes", "path": a.body_file, "counts": {k: sum(len(n[k]) for n in per_task) for k, _t in judgment.SECTIONS}})
 
 
 def cmd_snapshot(a):
@@ -195,6 +245,22 @@ def cmd_commit_guard(a):
     for b in bad:
         print("귀속 트레일러 없는 커밋: %s" % b, file=sys.stderr)
     return 1 if bad else 0
+
+
+def cmd_self_check(a):
+    vp = pathlib.Path(a.worktree) / roles.VARS_PATH
+    checklist = selfcheck.items(json.loads(vp.read_text(encoding="utf-8"))) if vp.exists() else []
+    path = pathlib.Path(a.worktree) / selfcheck.RESULT_REL
+    errs = selfcheck.check(checklist, path, a.task)
+    for e in errs:
+        print(e, file=sys.stderr)
+    if errs:
+        return 1
+    if checklist:
+        print("통과: %s" % selfcheck.archive(path, _git(a.worktree, "rev-parse", "--absolute-git-dir").strip(), a.task))
+    else:
+        print("체크리스트 없음")
+    return 0
 
 
 def _models_cfg(a):
@@ -587,11 +653,32 @@ def build_parser():
     br.add_argument("--out", required=True, help="보고서 본문을 쓸 파일 경로")
     br.set_defaults(func=cmd_batch_report)
 
-    jg = sub.add_parser("judgment", help="판정 서브에이전트 출력 검증 (judgment-schema.json)")
-    jg.add_argument("op", choices=("validate",))
-    jg.add_argument("path")
-    jg.add_argument("--reason", choices=tuple(judgment.DECISIONS), help="맡긴 사유 — 판정의 reason 과 같아야 한다")
-    jg.set_defaults(func=cmd_judgment)
+    jg = sub.add_parser("judgment", help="판정 서브에이전트 출력 검증과 판정 뒤 분기")
+    jg_sub = jg.add_subparsers(dest="op", required=True)
+
+    j_val = jg_sub.add_parser("validate", help="모양만 본다 (judgment-schema.json, 검사기)")
+    j_val.add_argument("path")
+    j_val.add_argument("--reason", choices=judgment.REASONS, help="맡긴 사유 — 판정의 reason 과 같아야 한다")
+    j_val.set_defaults(func=cmd_judgment_validate)
+
+    j_br = jg_sub.add_parser("branch", help="판정 기록 → 다음 행동 (JSON 한 줄)")
+    j_br.add_argument("path", help="<worktree>/.relay/judgments/I-<n>.jN.json")
+    j_br.add_argument("--worktree", required=True)
+    j_br.add_argument("--base", required=True)
+    j_br.set_defaults(func=cmd_judgment_branch)
+
+    j_ob = jg_sub.add_parser("objection", help="구현자의 반박을 판정에 맡길지 (JSON 한 줄)")
+    j_ob.add_argument("--task", required=True)
+    j_ob.add_argument("--worktree", required=True)
+    j_ob.add_argument("--base", required=True)
+    j_ob.add_argument("--body-file", required=True, help="워커의 ask 원문을 쓴 파일")
+    j_ob.set_defaults(func=cmd_judgment_objection)
+
+    j_no = jg_sub.add_parser("notes", help="고치지 않고 남긴 지적을 PR 본문 끝에 붙인다 (JSON 한 줄)")
+    j_no.add_argument("--worktree", required=True)
+    j_no.add_argument("--tasks", required=True, help="태스크 ID, 쉼표로")
+    j_no.add_argument("--body-file", required=True)
+    j_no.set_defaults(func=cmd_judgment_notes)
 
     rs = sub.add_parser("resume", help="Relay-Done 트레일러로 끝난 태스크를 보고 다음 태스크 (JSON 한 줄)")
     rs.add_argument("--worktree", required=True)
@@ -607,6 +694,11 @@ def build_parser():
     c.add_argument("--worktree", required=True)
     c.add_argument("--base", required=True)
     c.set_defaults(func=cmd_commit_guard)
+
+    sc = sub.add_parser("self-check", help="구현자 셀프 체크 결과에 빠진 항목이 있는지 (.relay/roles.json 의 self_check)")
+    sc.add_argument("--task", required=True)
+    sc.add_argument("--worktree", required=True)
+    sc.set_defaults(func=cmd_self_check)
 
     m = sub.add_parser("model", help="역할별 모델·effort (설정 파일 → 실제 인자)")
     m.add_argument("role", choices=models.ROLES)
@@ -683,7 +775,7 @@ def main(argv=None):
         ap.error("trust %s 에는 경로가 필요하다" % a.op)
     try:
         return a.func(a)
-    except (InputError, issue.IssueError, roles.RolesError, models.ModelsError, review.ReviewError, leak.LeakError, verified.VerifiedError, OSError, ValueError) as e:
+    except (InputError, issue.IssueError, roles.RolesError, models.ModelsError, review.ReviewError, judgment.JudgmentError, leak.LeakError, verified.VerifiedError, OSError, ValueError) as e:
         print(str(e), file=sys.stderr)
         return 2
 
