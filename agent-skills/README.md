@@ -5,7 +5,7 @@
 | 묶음 | 대상 skills 폴더 | 스킬 |
 |---|---|---|
 | `shared/` | `~/.claude/skills`, `~/.agents/skills` | `orca-handoff` |
-| `claude/` | `~/.claude/skills` | `rename-session` (Claude 판: `scripts/rename.py` 로 이름을 바로 적용), `setup-session-md` (프로젝트를 자동 메모리 대신 SESSION.md 로 세션을 이어가는 방식으로 바꾼다) |
+| `claude/` | `~/.claude/skills` | `rename-session` (Claude 판: `scripts/rename.py` 로 이름을 바로 적용), `setup-session-md` (프로젝트를 자동 메모리 대신 SESSION.md 로 세션을 이어가는 방식으로 바꾼다), `write-goals-poteto` (목표 문서를 쓴다), `next-prompt-poteto` (목표 하나를 `/pstack:poteto-mode` 프롬프트로 바꾼다), `poteto-loop` (목표를 Orca 작업자에게 하나씩 맡겨 반복 구현한다). 뒤의 두 스킬은 `pstack` 플러그인이 필요하다 |
 | `agents/` | `~/.agents/skills` (Codex·agy) | `rename-session` (Codex: 도구로 현재 세션 이름을 바로 적용, agy: 제목 후보만 추천) |
 
 - 묶음 폴더 바로 아래의 폴더 하나가 스킬 하나다. 이 폴더와 묶음 폴더에 바로 놓인 파일(이 README 등), 묶음이 아닌 폴더는 무시한다.
