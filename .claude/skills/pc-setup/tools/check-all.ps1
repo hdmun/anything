@@ -213,6 +213,14 @@ function Get-WingetFacts {
     }
 }
 
+function Get-PowerShellAppxPackages {
+    # Microsoft Store·winget(msixbundle) 로 설치된 MSIX PowerShell 패키지를 찾는다.
+    $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $r = Invoke-External -FilePath $ps51 -Arguments @('-NoProfile', '-Command', "Get-AppxPackage -Name '*PowerShell*' -ErrorAction SilentlyContinue | ForEach-Object { `$_.PackageFullName }") -TimeoutSec 30
+    if ($r.NotFound -or $r.TimedOut -or $r.ExitCode -ne 0) { return , [string[]]@() }
+    return , [string[]]@($r.Output -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+}
+
 function Get-InstalledProgramNames {
     # Windows 의 설치된 프로그램 목록(HKLM·WOW6432Node·HKCU Uninstall 키)의 DisplayName
     $roots = @(
@@ -517,6 +525,15 @@ function Get-SetupFacts {
                 Get-ChildItem -LiteralPath (Join-Path $docs $m) -Directory -ErrorAction SilentlyContinue |
                     Where-Object { $_.Name -as [version] } | ForEach-Object { $_.Name }
             })
+        $pwshDir = ConvertTo-NormalPath (Join-Path $env:LOCALAPPDATA 'Programs\PowerShell\7')
+        $windowsAppsDir = ConvertTo-NormalPath (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
+        $f.PowerShell7 = @{
+            TargetDir      = $pwshDir
+            WindowsAppsDir = $windowsAppsDir
+            StandaloneExe  = Test-Path -LiteralPath (Join-Path $pwshDir 'pwsh.exe') -PathType Leaf
+            ResolvedPath   = Get-CommandPath 'pwsh'
+            AppxPackages   = Get-PowerShellAppxPackages
+        }
         $f.OldGit = @{
             Folder   = Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\Git')
             PathItem = @($f.UserPath | Where-Object { $_ -ieq $oldGitCmd }).Count -gt 0
@@ -628,6 +645,36 @@ function Get-AppResult {
         return @('확인 못 함', 'winget 목록을 읽지 못함', $todo)
     }
     switch ($name) {
+        'PowerShell 7' {
+            $ps = $Facts.PowerShell7
+            $expectedExe = Join-Path $ps.TargetDir 'pwsh.exe'
+            $appx = @($ps.AppxPackages | Where-Object { $_ })
+            if (-not $ps.StandaloneExe -and $appx.Count -eq 0 -and -not $ps.ResolvedPath) {
+                return @('다름', '설치 안 됨', @())
+            }
+            $problems = @()
+            if (-not $ps.StandaloneExe) { $problems += "독립 ZIP 미설치 ($expectedExe 없음)" }
+            if ($appx.Count -gt 0) { $problems += 'MSIX 패키지 설치됨 (제거 필요)' }
+            $userPath = @($Facts.UserPath)
+            $pwshIdx = -1
+            $appsIdx = -1
+            for ($i = 0; $i -lt $userPath.Count; $i++) {
+                if ($pwshIdx -lt 0 -and $userPath[$i] -ieq $ps.TargetDir) { $pwshIdx = $i }
+                if ($appsIdx -lt 0 -and $userPath[$i] -ieq $ps.WindowsAppsDir) { $appsIdx = $i }
+            }
+            if ($pwshIdx -lt 0) {
+                $problems += "사용자 PATH 에 $($ps.TargetDir) 없음"
+            } elseif ($appsIdx -ge 0 -and $pwshIdx -gt $appsIdx) {
+                $problems += '사용자 PATH 에서 WindowsApps 뒤에 있음'
+            }
+            $resolved = ConvertTo-NormalPath $ps.ResolvedPath
+            if ($ps.StandaloneExe -and $resolved -ine $expectedExe) {
+                $shown = if ($ps.ResolvedPath) { $ps.ResolvedPath } else { '없음' }
+                $problems += "pwsh 경로가 다름 ($shown)"
+            }
+            if ($problems.Count -eq 0) { return @('그대로', '', @()) }
+            return @('다름', ($problems -join ', '), @())
+        }
         'Chrome' {
             if (Test-Has $Facts.Programs { $_ -ceq 'Google Chrome' }) { return @('그대로', '', @()) }
             return @('다름', '설치 안 됨', @())

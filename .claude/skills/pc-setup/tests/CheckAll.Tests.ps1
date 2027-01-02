@@ -33,7 +33,9 @@
                 }
             })
         $plugins = @($decl['external-skills'] | Where-Object { $_['방법'] -eq 'Claude 플러그인' } | ForEach-Object { @{ Id = $_['플러그인']; Scope = 'user'; Repository = '' } })
-        $userPath = @('C:\claude\bin', 'C:\agy')
+        $pwshDir = 'C:\home\AppData\Local\Programs\PowerShell\7'
+        $windowsAppsDir = 'C:\home\AppData\Local\Microsoft\WindowsApps'
+        $userPath = @('C:\claude\bin', $pwshDir, 'C:\agy', $windowsAppsDir)
         return @{
             RepoRoot                = $repo
             UserPath                = $userPath
@@ -49,6 +51,7 @@
             NodeVersion             = 'v26.1.0'
             Video                   = @(@{ Name = 'NVIDIA GeForce'; Vendor = 'NVIDIA'; DeviceId = 'PCI\VEN_10DE' })
             DisplayDrivers          = @(@{ DeviceId = 'PCI\VEN_10DE'; Provider = 'NVIDIA' })
+            PowerShell7             = @{ TargetDir = $pwshDir; WindowsAppsDir = $windowsAppsDir; StandaloneExe = $true; ResolvedPath = "$pwshDir\pwsh.exe"; AppxPackages = @() }
             OldGit                  = @{ Folder = $false; PathItem = $false }
             PesterCurrentUserVersions = @('6.0.0')
             Npx                     = @{ Ok = $true; Installed = $installed; Repos = $repos }
@@ -236,6 +239,44 @@ Describe 'check-all.ps1 판정' {
         $fonts = Get-InstalledFonts
         @($fonts | ForEach-Object { $_.Name }) | Should -Be @('User (TrueType)', 'D2Coding (TrueType)')
         @($fonts | ForEach-Object { $_.Exists }) | Should -Be @($false, $true)
+    }
+
+    It 'PowerShell 7 이 아예 없으면 설치 안 됨이다' {
+        $script:facts.PowerShell7.StandaloneExe = $false
+        $script:facts.PowerShell7.ResolvedPath = $null
+        $script:facts.PowerShell7.AppxPackages = @()
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/PowerShell 7'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Be '설치 안 됨'
+        $i.elevate | Should -BeFalse
+    }
+
+    It 'PowerShell 7 MSIX 패키지가 남아 있으면 다름이고 제거 필요를 알린다' {
+        $script:facts.PowerShell7.AppxPackages = @('Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe')
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/PowerShell 7'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Match 'MSIX 패키지 설치됨'
+    }
+
+    It 'PowerShell 7 이 사용자 PATH 에서 WindowsApps 뒤에 있거나 없으면 다름이다' {
+        $pwshDir = $script:facts.PowerShell7.TargetDir
+        $appsDir = $script:facts.PowerShell7.WindowsAppsDir
+        $script:facts.UserPath = @('C:\claude\bin', $appsDir, $pwshDir)
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/PowerShell 7'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Match 'WindowsApps 뒤'
+
+        $script:facts.UserPath = @('C:\claude\bin', $appsDir)
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/PowerShell 7'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Match '사용자 PATH 에'
+    }
+
+    It 'PowerShell 7 실행 경로가 독립 ZIP 이 아닌 WindowsApps 로 잡히면 다름이다' {
+        $script:facts.PowerShell7.ResolvedPath = "$($script:facts.PowerShell7.WindowsAppsDir)\pwsh.exe"
+        $i = Get-Item1 (Get-ReportFor -Facts $script:facts -Categories 'apps') 'apps/PowerShell 7'
+        $i.status | Should -Be '다름'
+        $i.detail | Should -Match 'pwsh 경로가 다름'
     }
 
     It 'Chrome Beta 만 있으면 Chrome 은 다름이다' {

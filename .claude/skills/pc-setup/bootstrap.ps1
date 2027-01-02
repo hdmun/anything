@@ -49,6 +49,144 @@ function Test-CommandExists {
     return ($null -ne $cmd)
 }
 
+function Get-CommandSource {
+    param([string]$Name)
+    $cmd = Get-Command -Name $Name -CommandType Application -ErrorAction SilentlyContinue
+    if ($null -eq $cmd) {
+        return ''
+    }
+    return [string]$cmd.Source
+}
+
+function Get-StandalonePwshDir {
+    return (Join-Path $env:LOCALAPPDATA 'Programs\PowerShell\7')
+}
+
+function Test-StandalonePwshInstalled {
+    param([string]$TargetDir = (Get-StandalonePwshDir))
+    return (Test-Path -LiteralPath (Join-Path $TargetDir 'pwsh.exe') -PathType Leaf)
+}
+
+function Get-PowerShellAppxPackages {
+    return @(Get-AppxPackage -Name '*PowerShell*' -ErrorAction SilentlyContinue)
+}
+
+function Remove-PowerShellAppxPackages {
+    $pkgs = @(Get-PowerShellAppxPackages)
+    foreach ($pkg in $pkgs) {
+        Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop
+    }
+}
+
+function Add-UserPathPrepend {
+    param([string]$Entry)
+    $normalizedTarget = [System.Environment]::ExpandEnvironmentVariables($Entry).TrimEnd('\')
+    $raw = ''
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $false)
+    if ($null -ne $key) {
+        try {
+            $val = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            if ($null -ne $val) { $raw = [string]$val }
+        } finally {
+            $key.Dispose()
+        }
+    }
+    $entries = @($raw -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($entries.Count -gt 0 -and ([System.Environment]::ExpandEnvironmentVariables($entries[0]).TrimEnd('\') -ieq $normalizedTarget)) {
+        return $false
+    }
+    $firstMatch = $null
+    $remaining = New-Object System.Collections.Generic.List[string]
+    foreach ($existing in $entries) {
+        if ([System.Environment]::ExpandEnvironmentVariables($existing).TrimEnd('\') -ieq $normalizedTarget) {
+            if ($null -eq $firstMatch) { $firstMatch = $existing }
+        } else {
+            $remaining.Add($existing)
+        }
+    }
+    $head = if ($null -ne $firstMatch) { $firstMatch } else { $Entry }
+    $newEntries = @($head) + @($remaining.ToArray())
+    $wkey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+    try {
+        $wkey.SetValue('Path', ($newEntries -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    } finally {
+        $wkey.Dispose()
+    }
+    if (-not ([System.Management.Automation.PSTypeName]'BootstrapSettingChange').Type) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+
+public static class BootstrapSettingChange {
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    public static extern IntPtr SendMessageTimeout(
+        IntPtr hWnd,
+        uint Msg,
+        UIntPtr wParam,
+        string lParam,
+        uint fuFlags,
+        uint uTimeout,
+        out UIntPtr lpdwResult
+    );
+}
+"@
+    }
+    $res = [UIntPtr]::Zero
+    [BootstrapSettingChange]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$res) | Out-Null
+    return $true
+}
+
+function Get-LatestPowerShellVersion {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $req = [System.Net.HttpWebRequest]::Create('https://github.com/PowerShell/PowerShell/releases/latest')
+    $req.AllowAutoRedirect = $false
+    $req.UserAgent = 'anything-pc-setup-bootstrap'
+    $resp = $req.GetResponse()
+    try {
+        $loc = [string]$resp.Headers['Location']
+    } finally {
+        $resp.Close()
+    }
+    if ($loc -match '/tag/v(\d+\.\d+\.\d+(?:[-.][0-9A-Za-z]+)*)$') {
+        return $Matches[1]
+    }
+    throw "Unable to resolve latest PowerShell release tag from: $loc"
+}
+
+# Standalone Win32 ZIP (avoids MSIX/Store AppX shared container crash).
+function Install-StandalonePwsh {
+    param([string]$TargetDir = (Get-StandalonePwshDir))
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $prevProgress = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
+    $workDir = Join-Path $env:TEMP ("pc-setup-pwsh-" + [System.Guid]::NewGuid().ToString())
+    try {
+        $ver = Get-LatestPowerShellVersion
+        $archRaw = if (-not [string]::IsNullOrEmpty($env:PROCESSOR_ARCHITEW6432)) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+        $arch = switch ($archRaw) {
+            'AMD64' { 'x64' }
+            'ARM64' { 'arm64' }
+            'x86'   { 'x86' }
+            default { 'x64' }
+        }
+        $zipName = "PowerShell-$ver-win-$arch.zip"
+        $url = "https://github.com/PowerShell/PowerShell/releases/download/v$ver/$zipName"
+        New-Item -Path $workDir -ItemType Directory -Force | Out-Null
+        $zipPath = Join-Path $workDir $zipName
+        $headers = @{ 'User-Agent' = 'anything-pc-setup-bootstrap' }
+        Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing -Headers $headers -ErrorAction Stop
+        if (-not (Test-Path -LiteralPath $TargetDir -PathType Container)) {
+            New-Item -Path $TargetDir -ItemType Directory -Force | Out-Null
+        }
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $TargetDir -Force
+    } finally {
+        $ProgressPreference = $prevProgress
+        if (Test-Path -LiteralPath $workDir) {
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Invoke-Winget {
     param([string[]]$Arguments)
     & winget @Arguments | Out-Null
@@ -302,26 +440,35 @@ function Invoke-Bootstrap {
         & $addResult 'Git' $statusChanged
     }
 
-    # 4. pwsh (msixbundle, user scope)
-    if (Test-CommandExists -Name 'pwsh') {
-        & $addResult 'Microsoft.PowerShell' $statusSame
+    # 4. pwsh (standalone Win32 ZIP in %LOCALAPPDATA%\Programs\PowerShell\7; no MSIX/Store package)
+    $pwshDir = Get-StandalonePwshDir
+    $pwshExe = Join-Path $pwshDir 'pwsh.exe'
+    $pwshHasStandalone = Test-StandalonePwshInstalled -TargetDir $pwshDir
+    $pwshAppx = @(Get-PowerShellAppxPackages)
+    $pwshSource = Get-CommandSource -Name 'pwsh'
+    if ($pwshHasStandalone -and $pwshAppx.Count -eq 0 -and ($pwshSource -ieq $pwshExe)) {
+        & $addResult 'PowerShell 7' $statusSame
     } else {
         try {
-            $pwshInstallCode = Invoke-Winget -Arguments @('install', '--id', 'Microsoft.PowerShell', '--source', 'winget', '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements')
+            if (-not $pwshHasStandalone) {
+                Install-StandalonePwsh -TargetDir $pwshDir
+            }
+            [void](Add-UserPathPrepend -Entry $pwshDir)
+            if ($pwshAppx.Count -gt 0) {
+                Remove-PowerShellAppxPackages
+            }
         } catch {
-            & $addResult 'Microsoft.PowerShell' $statusFail $_.Exception.Message
-            return 1
-        }
-        if ($pwshInstallCode -ne 0) {
-            & $addResult 'Microsoft.PowerShell' $statusFail (& $exitCodeDetail 'pwsh' $pwshInstallCode)
+            & $addResult 'PowerShell 7' $statusFail $_.Exception.Message
             return 1
         }
         Update-SessionPath
-        if (-not (Test-CommandExists -Name 'pwsh')) {
-            & $addResult 'Microsoft.PowerShell' $statusFail (& $missingDetail 'pwsh')
+        $pwshSourceAfter = Get-CommandSource -Name 'pwsh'
+        $pwshAppxAfter = @(Get-PowerShellAppxPackages)
+        if (-not (Test-StandalonePwshInstalled -TargetDir $pwshDir) -or ($pwshSourceAfter -ine $pwshExe) -or ($pwshAppxAfter.Count -gt 0)) {
+            & $addResult 'PowerShell 7' $statusFail (& $missingDetail 'pwsh')
             return 1
         }
-        & $addResult 'Microsoft.PowerShell' $statusChanged
+        & $addResult 'PowerShell 7' $statusChanged
     }
 
     # 5. Agent CLI (PATH is left to the setup)

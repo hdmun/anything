@@ -29,7 +29,7 @@
 | 앱 | 원천 | 원천 힌트 | 범위 | 버전 줄 | 승격 | 왜 |
 |---|---|---|---|---|---|---|
 | Git | winget | `Git.Git` | machine | | 필요 | 기반 도구 |
-| PowerShell 7 | winget | `Microsoft.PowerShell` | user | | | 기반 도구: `tools/` 스크립트가 쓴다 |
+| PowerShell 7 | 공식 배포 | PowerShell 7 독립 Win32 ZIP (`PowerShell/PowerShell`) | | | | 기반 도구: `tools/` 스크립트가 쓴다. MSIX/Store 판은 공유 AppX 컨테이너 오류로 실행 중인 pwsh 창을 한꺼번에 죽일 수 있어 쓰지 않는다 |
 | Pester | 공식 배포 | PowerShell Gallery 의 `Pester` 모듈 | | | | 기반 도구: 저장소의 테스트가 Pester 6 으로 돈다 |
 | 7-Zip | winget | `7zip.7zip` | machine | | | |
 | Everything | winget | `voidtools.Everything` | machine | | | |
@@ -39,7 +39,7 @@
 | Python | winget | `Python.Python.3.13` | user | 3.13 | 필요 | 기반 도구: codex-statusline 이 쓴다 |
 | iCloud | winget msstore | `9PKTQ5699M62` | | | | |
 | nvm | 공식 배포 | nvm-windows 2.x 설치 프로그램 | | | | 기반 도구: Node 버전 관리 |
-| Node | nvm | | | 26 | | 기반 도구: 외부 스킬의 `npx` 가 쓴다 |
+| Node | nvm | | | 26 | | 기반 도구: 외부 스킬의 `npx`·statusline 이 쓴다 |
 | RaiDrive | 공식 배포 | RaiDrive Mount | | | 필요 | |
 | D2Coding | 공식 배포 | NAVER D2Coding 글꼴 | | | | 터미널·편집기 글꼴 |
 | NVIDIA 드라이버 | 공식 배포 | NVIDIA 그래픽 드라이버 | | | | |
@@ -48,6 +48,12 @@
 - 공식 배포 앱은 아래 절의 설치 파일(최신 안정 버전)과 조용한 설치 방법을 그대로 쓴다. 같은 앱의 다른 설치 파일로 바꾸지 않는다.
 - 의존: Pester 는 PowerShell 7 에, Node 는 nvm 에 의존한다.
 - NVIDIA 드라이버는 에이전트가 설치하지 않는다. 다르면 `할 일` 이다.
+
+### PowerShell 7
+
+- 설치 파일: 공식 GitHub 저장소(`PowerShell/PowerShell`) 최신 안정 릴리스의 독립 Win32 ZIP `PowerShell-<버전>-win-x64.zip`(7.7+ 는 `.msi` 없이 `.zip` 과 `.msixbundle` 만 배포한다). Microsoft Store 나 기본 `winget install Microsoft.PowerShell` 같은 MSIX/AppX 판은 쓰지 않는다. MSIX 판은 모든 `pwsh.exe` 가 하나의 Windows Desktop AppX 컨테이너를 공유해, 잦거나 동시 실행 시 `Appinfo` 활성화 실패(`0x80070005`, `AppModel-Runtime/Admin` 212·208)로 컨테이너가 지워지면서(`217`) 열려 있던 Orca 터미널 `pwsh.exe` 전체가 종료 코드 1 로 한꺼번에 죽을 수 있다.
+- 조용한 설치: 일반 권한으로 압축을 `%LOCALAPPDATA%\Programs\PowerShell\7` 에 풀고, `pwsh -NoProfile -File tools/add-user-path.ps1 -Entry '%LOCALAPPDATA%\Programs\PowerShell\7' -Prepend` 로 사용자 `PATH` 맨 앞(`%LOCALAPPDATA%\Microsoft\WindowsApps` 앞)에 넣는다(`WM_SETTINGCHANGE` 알림 포함). 기존 MSIX 패키지(`Get-AppxPackage -Name Microsoft.PowerShell`)가 있으면 `Remove-AppxPackage` 로 지워 `WindowsApps\pwsh.exe` 가 잡히지 않게 한다.
+- 확인: `Get-AppxPackage -Name '*PowerShell*'` 결과가 비어 있고, `where.exe pwsh` 와 `(Get-Command pwsh).Source` 가 `%LOCALAPPDATA%\Programs\PowerShell\7\pwsh.exe` 를 가리킨다(`WindowsApps` 아님).
 
 ### Chrome
 

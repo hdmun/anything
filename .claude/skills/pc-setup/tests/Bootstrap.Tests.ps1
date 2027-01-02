@@ -81,6 +81,15 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         Mock Install-WingetFromGitHub { throw 'should not be called' }
         Mock Update-SessionPath {}
         Mock Test-CommandExists { return $true }
+        $script:pwshDir = Join-Path $script:testCaseDir 'PowerShell\7'
+        $script:pwshExe = Join-Path $script:pwshDir 'pwsh.exe'
+        Mock Get-StandalonePwshDir { return $script:pwshDir }
+        Mock Test-StandalonePwshInstalled { return $true }
+        Mock Get-PowerShellAppxPackages { return @() }
+        Mock Remove-PowerShellAppxPackages { throw 'should not be called' }
+        Mock Install-StandalonePwsh { throw 'should not be called' }
+        Mock Add-UserPathPrepend { return $false }
+        Mock Get-CommandSource { if ($Name -eq 'pwsh') { return $script:pwshExe }; return '' }
         Mock Get-AgentExePath { return $Agent }
         Mock Test-GitWingetInstalled { return $true }
         Mock Install-AgentCli { throw 'should not be called' }
@@ -116,7 +125,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $ret | Should -Be 0
         $script:lines | Should -Contain '[부트스트랩] winget: 그대로'
         $script:lines | Should -Contain '[부트스트랩] Git: 그대로'
-        $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 그대로'
+        $script:lines | Should -Contain '[부트스트랩] PowerShell 7: 그대로'
         $script:lines | Should -Contain '[부트스트랩] claude: 그대로'
         $script:lines | Should -Contain '[부트스트랩] clone: 그대로'
         Should -Invoke Invoke-Winget -Times 0 -Exactly
@@ -195,7 +204,7 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         ($script:wingetArgs -join ' ') | Should -Be 'install --id Git.Git --source winget --exact --scope machine --silent --accept-package-agreements --accept-source-agreements'
         Should -Invoke Update-SessionPath -Times 1 -Exactly
         $script:lines | Should -Contain '[부트스트랩] Git: 바꿈'
-        $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 그대로'
+        $script:lines | Should -Contain '[부트스트랩] PowerShell 7: 그대로'
         $script:lines | Should -Contain '[부트스트랩] claude: 그대로'
     }
 
@@ -225,22 +234,48 @@ Describe 'Invoke-Bootstrap 정상 경로와 엣지 케이스' {
         $script:lines | Should -Contain '[부트스트랩] Git: 바꿈'
     }
 
-    It 'pwsh 만 없음 -> winget install --id Microsoft.PowerShell (사용자 범위 인자), Update-SessionPath, 바꿈' {
+    It 'pwsh 독립 ZIP 없음 -> Install-StandalonePwsh, Add-UserPathPrepend, Update-SessionPath, 바꿈 (winget 안 부름)' {
         $script:pwshInstalled = $false
-        Mock Test-CommandExists {
-            if ($Name -eq 'pwsh') { return $script:pwshInstalled }
-            return $true
-        }
-        $script:wingetArgs = $null
-        Mock Invoke-Winget { $script:wingetArgs = $Arguments; $script:pwshInstalled = $true; return 0 }
+        Mock Test-StandalonePwshInstalled { return $script:pwshInstalled }
+        Mock Get-CommandSource { if ($Name -eq 'pwsh' -and $script:pwshInstalled) { return $script:pwshExe }; return '' }
+        Mock Install-StandalonePwsh { $script:pwshInstalled = $true }
+        Mock Add-UserPathPrepend { return $true }
 
         $ret = Invoke-Bootstrap
         $ret | Should -Be 0
-        ($script:wingetArgs -join ' ') | Should -Be 'install --id Microsoft.PowerShell --source winget --exact --silent --accept-package-agreements --accept-source-agreements'
+        Should -Invoke Install-StandalonePwsh -Times 1 -Exactly
+        Should -Invoke Add-UserPathPrepend -Times 1 -Exactly
+        Should -Invoke Remove-PowerShellAppxPackages -Times 0 -Exactly
         Should -Invoke Update-SessionPath -Times 1 -Exactly
+        Should -Invoke Invoke-Winget -Times 0 -Exactly
         $script:lines | Should -Contain '[부트스트랩] Git: 그대로'
-        $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 바꿈'
-        Should -Invoke Invoke-Winget -Times 1 -Exactly
+        $script:lines | Should -Contain '[부트스트랩] PowerShell 7: 바꿈'
+    }
+
+    It 'MSIX PowerShell 패키지가 있으면 독립 ZIP 설치 후 MSIX 제거 -> 바꿈' {
+        $script:pwshInstalled = $false
+        $script:hasAppx = $true
+        Mock Test-StandalonePwshInstalled { return $script:pwshInstalled }
+        Mock Get-PowerShellAppxPackages {
+            if ($script:hasAppx) { return @([pscustomobject]@{ PackageFullName = 'Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe' }) }
+            return @()
+        }
+        Mock Get-CommandSource {
+            if ($Name -eq 'pwsh') {
+                if ($script:pwshInstalled -and -not $script:hasAppx) { return $script:pwshExe }
+                return 'C:\Users\me\AppData\Local\Microsoft\WindowsApps\pwsh.exe'
+            }
+            return ''
+        }
+        Mock Install-StandalonePwsh { $script:pwshInstalled = $true }
+        Mock Add-UserPathPrepend { return $true }
+        Mock Remove-PowerShellAppxPackages { $script:hasAppx = $false }
+
+        $ret = Invoke-Bootstrap
+        $ret | Should -Be 0
+        Should -Invoke Install-StandalonePwsh -Times 1 -Exactly
+        Should -Invoke Remove-PowerShellAppxPackages -Times 1 -Exactly
+        $script:lines | Should -Contain '[부트스트랩] PowerShell 7: 바꿈'
     }
 
     It '에이전트 CLI 만 없음 -> Install-AgentCli -Agent claude, Update-SessionPath, 바꿈' {
@@ -372,6 +407,15 @@ Describe 'Invoke-Bootstrap 에러 처리 (실패하면 뒤 단계 없음, 1, 안
         Mock Install-WingetFromGitHub { throw 'should not be called' }
         Mock Update-SessionPath {}
         Mock Test-CommandExists { return $true }
+        $script:pwshDir = Join-Path $script:testCaseDir 'PowerShell\7'
+        $script:pwshExe = Join-Path $script:pwshDir 'pwsh.exe'
+        Mock Get-StandalonePwshDir { return $script:pwshDir }
+        Mock Test-StandalonePwshInstalled { return $true }
+        Mock Get-PowerShellAppxPackages { return @() }
+        Mock Remove-PowerShellAppxPackages { throw 'should not be called' }
+        Mock Install-StandalonePwsh { throw 'should not be called' }
+        Mock Add-UserPathPrepend { return $false }
+        Mock Get-CommandSource { if ($Name -eq 'pwsh') { return $script:pwshExe }; return '' }
         Mock Get-AgentExePath { return $Agent }
         Mock Test-GitWingetInstalled { return $true }
         Mock Install-AgentCli { throw 'should not be called' }
@@ -439,22 +483,24 @@ Describe 'Invoke-Bootstrap 에러 처리 (실패하면 뒤 단계 없음, 1, 안
 
     Context 'pwsh 단계' {
         BeforeEach {
-            Mock Test-CommandExists { if ($Name -eq 'pwsh') { return $false }; return $true }
+            Mock Test-StandalonePwshInstalled { return $false }
+            Mock Get-CommandSource { return '' }
         }
 
-        It 'winget 종료 코드 0 아님 -> 실패: pwsh 설치 종료 코드 n' {
-            Mock Invoke-Winget { return -1978335212 }
+        It '독립 ZIP 설치 예외 -> 실패: 이유' {
+            Mock Install-StandalonePwsh { throw 'zip download failed' }
 
             & $script:assertStopped (Invoke-Bootstrap)
-            $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 실패: pwsh 설치 종료 코드 -1978335212'
+            $script:lines | Should -Contain '[부트스트랩] PowerShell 7: 실패: zip download failed'
             Should -Invoke Get-AgentExePath -Times 0 -Exactly
         }
 
         It '설치 뒤에도 pwsh 없음 -> 실패: 설치 뒤에도 pwsh 이 없다' {
-            Mock Invoke-Winget { return 0 }
+            Mock Install-StandalonePwsh {}
+            Mock Add-UserPathPrepend { return $true }
 
             & $script:assertStopped (Invoke-Bootstrap)
-            $script:lines | Should -Contain '[부트스트랩] Microsoft.PowerShell: 실패: 설치 뒤에도 pwsh 이 없다'
+            $script:lines | Should -Contain '[부트스트랩] PowerShell 7: 실패: 설치 뒤에도 pwsh 이 없다'
         }
     }
 
@@ -539,6 +585,28 @@ Describe '하위 함수 단위 테스트 (실제 외부 명령 호출 없음)' {
         $script:appxCalls.Count | Should -Be 2
         $script:appxCalls[0] | Should -Be 'dep1.appx'
         $script:appxCalls[1] | Should -Be 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+    }
+
+    It 'Install-StandalonePwsh: API 없이 최신 릴리스 Win32 ZIP 을 받아 대상 폴더에 푼다' {
+        Mock Invoke-RestMethod { throw 'should not be called' }
+        Mock Get-LatestPowerShellVersion { return '7.7.1' }
+        $script:webUris = [System.Collections.Generic.List[string]]::new()
+        Mock Invoke-WebRequest {
+            param([string]$Uri, [string]$OutFile)
+            $script:webUris.Add($Uri)
+            [System.IO.File]::WriteAllText($OutFile, 'dummy')
+        }
+        $script:expandedTo = ''
+        Mock Expand-Archive {
+            param([string]$LiteralPath, [string]$DestinationPath)
+            $script:expandedTo = $DestinationPath
+        }
+        $target = Join-Path $TestDrive 'pwsh7'
+        Install-StandalonePwsh -TargetDir $target
+        $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } elseif ($env:PROCESSOR_ARCHITECTURE -eq 'x86') { 'x86' } else { 'x64' }
+        $script:webUris | Should -Contain "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-$arch.zip"
+        $script:expandedTo | Should -Be $target
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
     }
 
     It 'Get-AgentInstallUrl: 에이전트마다 공식 install.ps1 주소' {
