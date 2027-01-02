@@ -1,8 +1,9 @@
-"""Run real MCP stdio requests against the repository or installed provider."""
+"""Run real MCP stdio requests against the repository or installed provider (.mjs: node, .py: this Python)."""
 
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,13 @@ import time
 
 
 sys.stdout.reconfigure(encoding="utf-8")
-provider = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("statusline.py")
+provider = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("statusline.mjs")
+if provider.suffix == ".py":
+    command = [sys.executable, "-u", str(provider)]
+else:
+    node = shutil.which("node")
+    assert node, "node 를 찾지 못했다"
+    command = [node, str(provider)]
 uri = "ui://codex-statusline/footer"
 
 
@@ -53,7 +60,7 @@ def run(requests):
             for i, (method, params) in enumerate(requests)]
     wire.insert(1, {"jsonrpc": "2.0", "method": "notifications/initialized"})
     result = subprocess.run(
-        [sys.executable, "-u", str(provider)],
+        command,
         input="".join(json.dumps(request) + "\n" for request in wire),
         capture_output=True, text=True, encoding="utf-8", timeout=5, check=True,
         env={**os.environ, "CODEX_HOME": str(home)},
