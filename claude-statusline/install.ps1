@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7
-# Claude Code 설정 폴더의 settings.json 에 statusLine 을 이 폴더의 statusline.ps1 로 맞춘다.
+# Claude Code 설정 폴더의 settings.json 에 statusLine 을 이 폴더의 statusline.mjs 로 맞춘다.
 #
 #   pwsh -NoProfile -File claude-statusline/install.ps1           맞춘다
 #   pwsh -NoProfile -File claude-statusline/install.ps1 -Check    아무것도 쓰지 않고 결과만 본다
@@ -13,7 +13,7 @@ param(
 )
 
 $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$script:Command = "pwsh -NoProfile -File $((Join-Path $PSScriptRoot 'statusline.ps1').Replace('\', '/'))"
+$script:Command = "node $((Join-Path $PSScriptRoot 'statusline.mjs').Replace('\', '/'))"
 
 function Get-TargetDirs {
     $dirs = [System.Collections.Generic.List[object]]::new()

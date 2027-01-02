@@ -1,6 +1,6 @@
 # agy-statusline
 
-Antigravity CLI(`agy`) 상태 줄 스크립트다. Windows 는 `statusline.ps1`(PowerShell 7), macOS 는 `statusline.sh`(bash 3.2 + jq 1.7)를 쓴다. 두 스크립트는 같은 출력을 낸다.
+Antigravity CLI(`agy`) 상태 줄 스크립트다. Windows 는 `statusline.mjs`(Node.js, 참고·폴백용으로 `statusline.ps1` 유지), macOS 는 `statusline.sh`(bash 3.2 + jq 1.7)를 쓴다. 스크립트들은 같은 출력을 낸다.
 
 ```
 🤖 Gemini 4 Neon (medium) | 📁 anything | 🌿 hdmun/agy-statusline*
@@ -30,7 +30,7 @@ pwsh -NoProfile -File agy-statusline/install.ps1
 ```json
 "statusLine": {
   "type": "command",
-  "command": "pwsh -NoProfile -File <저장소>/agy-statusline/statusline.ps1"
+  "command": "node <저장소>/agy-statusline/statusline.mjs"
 }
 ```
 
@@ -65,7 +65,7 @@ Windows:
 
 ```powershell
 '{"model":{"id":"Gemini 4 Neon (Medium)","display_name":"Gemini 4 Neon (Medium)","effort":"medium"},"workspace":{"current_dir":"C:/workspace/anything"},"context_window":{"used_percentage":45,"total_input_tokens":90000,"context_window_size":1048576}}' |
-  pwsh -NoProfile -File agy-statusline/statusline.ps1
+  node agy-statusline/statusline.mjs
 ```
 
 macOS:
@@ -79,6 +79,7 @@ bash agy-statusline/test.sh   # 임시 HOME 으로 install.sh 와 statusline.sh 
 ## 주의
 
 - agy는 에이전트 상태가 바뀔 때 최대 300ms 간격으로 스크립트를 실행하며, 5초를 넘기면 중단한다. 30회 연속 실패하면 세션 동안 상태 줄이 꺼진다.
-- PowerShell 변수는 대소문자를 가리지 않는다. 색 코드용 `$E` 와 겹치는 `$e` 같은 이름을 쓰지 않는다.
+- Windows 에서 `pwsh` 를 300ms 간격으로 띄우면 프로세스 생성 비용이 크므로, 기본 실행은 `node` + `statusline.mjs`(무의존성 ESM, Node.js 24+)를 쓴다. `statusline.ps1` 은 참고·폴백용으로 남겨 둔다.
+- `statusline.ps1` 을 수정할 때는 PowerShell 변수가 대소문자를 가리지 않는 점에 주의한다. 색 코드용 `$E` 와 겹치는 `$e` 같은 이름을 쓰지 않는다.
 - `statusline.sh` 는 부를 때마다 외부 명령을 jq 2번, git 1번(분리된 HEAD 면 2번)만 부른다. 한 번에 수십 ms 안에 끝난다.
 - macOS 의 `/bin/bash` 는 3.2 다. bash 4 기능을 쓰지 않는다. 시간대가 없는 `reset_time` 은 로컬 시각으로 읽는다.

@@ -22,7 +22,7 @@
         function Read-Text([string]$Path) { [System.IO.File]::ReadAllText($Path) }
 
         function Get-ExpectedCommand([string]$Tool) {
-            "pwsh -NoProfile -File $((Join-Path $script:repoRoot "$Tool-statusline" 'statusline.ps1').Replace('\', '/'))"
+            "node $((Join-Path $script:repoRoot "$Tool-statusline" 'statusline.mjs').Replace('\', '/'))"
         }
 
         $script:pythonPath = (& python -c 'import sys; print(sys.executable)').Trim().Replace('\', '/')
