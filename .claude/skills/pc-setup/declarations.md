@@ -36,7 +36,7 @@
 | Obsidian | winget | `Obsidian.Obsidian` | user | | | |
 | Chrome | 공식 배포 | Google Chrome 설치 프로그램(안정 채널) | | | 필요 | |
 | Discord | winget | `Discord.Discord` | user | | | |
-| Python | winget | `Python.Python.3.13` | user | 3.13 | 필요 | 기반 도구: codex-statusline 이 쓴다 |
+| Python | winget | `Python.Python.3.13` | user | 3.13 | 필요 | 기반 도구: relay 플러그인·pre-commit 훅·일부 스킬의 스크립트가 쓴다 |
 | iCloud | winget msstore | `9PKTQ5699M62` | | | | |
 | nvm | 공식 배포 | nvm-windows 2.x 설치 프로그램 | | | | 기반 도구: Node 버전 관리 |
 | Node | nvm | | | 26 | | 기반 도구: 외부 스킬의 `npx`·statusline 이 쓴다 |

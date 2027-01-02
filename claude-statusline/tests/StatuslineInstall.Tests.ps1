@@ -25,7 +25,7 @@
             "node $((Join-Path $script:repoRoot "$Tool-statusline" 'statusline.mjs').Replace('\', '/'))"
         }
 
-        $script:pythonPath = (& python -c 'import sys; print(sys.executable)').Trim().Replace('\', '/')
+        $script:nodePath = (& node -p 'process.execPath').Trim().Replace('\', '/')
     }
 
     Context 'claude-statusline' {
@@ -137,27 +137,27 @@
         It '빈 폴더에 세 키와 복사본을 만들고, 두 번째 실행은 그대로다' {
             $homeDir = New-HomeDir @('.codex', '.agent-accounts/codex/a')
 
-            & $script:codex -HomeDir $homeDir -Check | Should -Be '다름 (~/.codex/statusline/statusline.py, ~/.codex/config.toml, ~/.agent-accounts/codex/a/statusline/statusline.py, ~/.agent-accounts/codex/a/config.toml)'
+            & $script:codex -HomeDir $homeDir -Check | Should -Be '다름 (~/.codex/statusline/statusline.mjs, ~/.codex/config.toml, ~/.agent-accounts/codex/a/statusline/statusline.mjs, ~/.agent-accounts/codex/a/config.toml)'
             Test-Path (Join-Path $homeDir '.codex/config.toml') | Should -BeFalse
 
             & $script:codex -HomeDir $homeDir | Should -Match '^바꿈 \('
             & $script:codex -HomeDir $homeDir | Should -Be '그대로'
             & $script:codex -HomeDir $homeDir -Check | Should -Be '그대로'
 
-            $pyPath = (Join-Path $homeDir '.agent-accounts/codex/a/statusline/statusline.py').Replace('\', '/')
+            $mjsPath = (Join-Path $homeDir '.agent-accounts/codex/a/statusline/statusline.mjs').Replace('\', '/')
             Read-Text (Join-Path $homeDir '.agent-accounts/codex/a/config.toml') | Should -BeExactly (@(
                     '[features]'
                     'tui_extensions_statusline = true'
                     ''
                     '[mcp_servers.codex-statusline]'
-                    "command = `"$($script:pythonPath)`""
-                    "args = [`"-u`", `"$pyPath`"]"
+                    "command = `"$($script:nodePath)`""
+                    "args = [`"$mjsPath`"]"
                     ''
                     '[tui]'
                     'status_line_provider = { server = "codex-statusline", tool = "statusline" }'
                     ''
                 ) -join "`n")
-            [System.IO.File]::ReadAllBytes($pyPath) | Should -Be ([System.IO.File]::ReadAllBytes((Join-Path $script:repoRoot 'codex-statusline/statusline.py')))
+            [System.IO.File]::ReadAllBytes($mjsPath) | Should -Be ([System.IO.File]::ReadAllBytes((Join-Path $script:repoRoot 'codex-statusline/statusline.mjs')))
         }
 
         It '기존 표 안에 넣고, 다른 값은 덮어쓰며, 다른 키·주석·CRLF 를 보존한다' {
@@ -190,10 +190,10 @@
                         'name = "s"'
                     ) -join "`r`n") + "`r`n")
 
-            & $script:codex -HomeDir $homeDir | Should -Be '바꿈 (~/.codex/statusline/statusline.py, ~/.codex/config.toml)'
+            & $script:codex -HomeDir $homeDir | Should -Be '바꿈 (~/.codex/statusline/statusline.mjs, ~/.codex/config.toml)'
             & $script:codex -HomeDir $homeDir -Check | Should -Be '그대로'
 
-            $pyPath = (Join-Path $homeDir '.codex/statusline/statusline.py').Replace('\', '/')
+            $mjsPath = (Join-Path $homeDir '.codex/statusline/statusline.mjs').Replace('\', '/')
             Read-Text $config | Should -BeExactly ((@(
                         'model = "gpt"'
                         ''
@@ -210,8 +210,8 @@
                         'tui_extensions_statusline = true'
                         ''
                         '[mcp_servers.codex-statusline]'
-                        "command = `"$($script:pythonPath)`""
-                        "args = [`"-u`", `"$pyPath`"]"
+                        "command = `"$($script:nodePath)`""
+                        "args = [`"$mjsPath`"]"
                         'env = { A = "1" }'
                         ''
                         '[[skills]]'
@@ -227,27 +227,63 @@
             (Read-Text $config) | Should -Match '(?s)^\[tui\]\nterminal_title = \[\]\nstatus_line_provider = \{ server = "codex-statusline", tool = "statusline" \}\n\n\[x\]\ny = 1\n'
         }
 
-        It 'python 이 없으면 실패: 이고 아무것도 쓰지 않는다. 대상 폴더가 없으면 그대로다' {
+        It 'node 가 없으면 실패: 이고 아무것도 쓰지 않는다. 대상 폴더가 없으면 그대로다' {
             $homeDir = New-HomeDir @('.codex')
-            & $script:codex -HomeDir $homeDir -Python 'no-such-python-xyz' | Should -Be '실패: no-such-python-xyz 을 실행하지 못했다 (Python 이 필요하다)'
+            & $script:codex -HomeDir $homeDir -Node 'no-such-node-xyz' | Should -Be '실패: no-such-node-xyz 을 실행하지 못했다 (Node.js 가 필요하다)'
             Test-Path (Join-Path $homeDir '.codex/config.toml') | Should -BeFalse
             Test-Path (Join-Path $homeDir '.codex/statusline') | Should -BeFalse
 
-            & $script:codex -HomeDir (New-HomeDir @()) -Python 'no-such-python-xyz' | Should -Be '그대로'
+            & $script:codex -HomeDir (New-HomeDir @()) -Node 'no-such-node-xyz' | Should -Be '그대로'
         }
 
-        It '물려받은 PATH 에 python 이 없어도 레지스트리 PATH 에서 찾고, 부른 쪽 PATH 는 되돌린다' {
-            # 셋업이 같은 실행에서 Python 을 설치한 직후를 흉내 낸다. 레지스트리는 쓰지 않는다.
-            $registryPython = @(foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) -split ';' }) |
-                Where-Object { $_ -and $_ -notmatch 'WindowsApps' -and (Test-Path -LiteralPath (Join-Path $_ 'python.exe') -PathType Leaf) }
-            if (-not $registryPython) {
-                Set-ItResult -Skipped -Because '레지스트리 PATH 에 python.exe 가 없다'
+        It 'Python 판이 설치된 config.toml 을 Node.js 판으로 옮기고, 다른 MCP 서버와 예전 복사본은 그대로 둔다' {
+            $homeDir = New-HomeDir @('.codex/statusline')
+            $config = Join-Path $homeDir '.codex/config.toml'
+            $oldCopy = Join-Path $homeDir '.codex/statusline/statusline.py'
+            Write-Text $oldCopy "old`n"
+            $before = @(
+                '[mcp_servers.rea]'
+                'command = "rea.exe" # 주석'
+                'args = ["mcp"]'
+                ''
+                '[features]'
+                'tui_extensions_statusline = true'
+                ''
+                '[mcp_servers.codex-statusline]'
+                'command = "C:/Python313/python.exe"'
+                "args = [`"-u`", `"$($oldCopy.Replace('\', '/'))`"]"
+                ''
+                '[tui]'
+                'status_line_provider = { server = "codex-statusline", tool = "statusline" }'
+                ''
+            )
+            Write-Text $config ($before -join "`n")
+
+            & $script:codex -HomeDir $homeDir | Should -Be '바꿈 (~/.codex/statusline/statusline.mjs, ~/.codex/config.toml)'
+            & $script:codex -HomeDir $homeDir | Should -Be '그대로'
+
+            $after = $before.Clone()
+            $after[8] = "command = `"$($script:nodePath)`""
+            $after[9] = "args = [`"$((Join-Path $homeDir '.codex/statusline/statusline.mjs').Replace('\', '/'))`"]"
+            Read-Text $config | Should -BeExactly ($after -join "`n")
+            Read-Text $oldCopy | Should -BeExactly "old`n"
+        }
+
+        It '물려받은 PATH 에 node 가 없어도 레지스트리 PATH 에서 찾고, 부른 쪽 PATH 는 되돌린다' {
+            # 셋업이 같은 실행에서 Node.js 를 설치한 직후를 흉내 낸다. 레지스트리는 쓰지 않는다.
+            $registryNode = @(foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) -split ';' }) |
+                Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'node.exe') -PathType Leaf) }
+            if (-not $registryNode) {
+                Set-ItResult -Skipped -Because '레지스트리 PATH 에 node.exe 가 없다'
                 return
             }
 
             $homeDir = New-HomeDir @('.codex')
-            # Store 별칭(WindowsApps)만 남겨 실행에 실패하는 python 이 먼저 잡히게 한다.
-            $stripped = (Join-Path $env:SystemRoot 'System32') + ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
+            # 실행에 실패하는 node 가 먼저 잡히게 한다.
+            $broken = Join-Path $homeDir 'broken'
+            New-Item -ItemType Directory -Path $broken | Out-Null
+            Write-Text (Join-Path $broken 'node.cmd') "@exit /b 1`r`n"
+            $stripped = (Join-Path $env:SystemRoot 'System32') + ';' + $broken
             $savedPath = $env:Path
             try {
                 $env:Path = $stripped
@@ -256,7 +292,7 @@
             } finally {
                 $env:Path = $savedPath
             }
-            (Read-Text (Join-Path $homeDir '.codex/config.toml')) | Should -Not -Match 'WindowsApps'
+            (Read-Text (Join-Path $homeDir '.codex/config.toml')) | Should -Match '(?m)^command = ".*/node\.exe"$'
         }
     }
 }

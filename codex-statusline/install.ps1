@@ -1,20 +1,20 @@
 ﻿#Requires -Version 7
-# Codex 설정 폴더(CODEX_HOME)마다 statusline.py 를 복사하고 config.toml 에 statusline 키 세 개를 맞춘다.
+# Codex 설정 폴더(CODEX_HOME)마다 statusline.mjs 를 복사하고 config.toml 에 statusline 키 세 개를 맞춘다.
 #
 #   pwsh -NoProfile -File codex-statusline/install.ps1           맞춘다
 #   pwsh -NoProfile -File codex-statusline/install.ps1 -Check    아무것도 쓰지 않고 결과만 본다
-#   -Python     python 명령 (기본 python). 이 명령의 sys.executable 을 MCP 서버 명령으로 쓴다
+#   -Node       node 명령 (기본 node). 이 명령의 process.execPath 를 MCP 서버 명령으로 쓴다
 #
 # 대상: ~/.codex 와 ~/.agent-accounts/codex/* (폴더가 있을 때만). 출력 약속은 README.md 에 있다.
 [CmdletBinding()]
 param(
     [switch]$Check,
     [string]$HomeDir = $HOME,
-    [string]$Python = 'python'
+    [string]$Node = 'node'
 )
 
 $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$script:Source = Join-Path $PSScriptRoot 'statusline.py'
+$script:Source = Join-Path $PSScriptRoot 'statusline.mjs'
 $script:Server = 'codex-statusline'
 
 function ConvertTo-TomlString([string]$Value) {
@@ -37,7 +37,7 @@ function Get-TargetDirs {
 }
 
 # 물려받은 PATH 뒤에 레지스트리의 시스템·사용자 PATH 중 빠진 항목을 더한다.
-# 방금 설치한 python 은 부모 셸이 물려준 PATH 에 없을 수 있다.
+# 방금 설치한 node 는 부모 셸이 물려준 PATH 에 없을 수 있다.
 function Add-RegistryPath {
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $parts = [System.Collections.Generic.List[string]]::new()
@@ -49,13 +49,12 @@ function Add-RegistryPath {
     $env:Path = $parts -join ';'
 }
 
-# python 명령의 실제 실행 파일 경로를 / 로 돌려준다. 없으면 $null.
+# node 명령의 실제 실행 파일 경로를 / 로 돌려준다. 없으면 $null.
 # PATH 에 잡히는 후보를 앞에서부터 실행해 보고 처음 성공한 것을 쓴다.
-# Microsoft Store 별칭(WindowsApps 의 python.exe 스텁)은 실행에 실패하므로 건너뛴다.
-function Get-PythonPath {
-    foreach ($cmd in @(Get-Command $Python -CommandType Application -All -ErrorAction SilentlyContinue)) {
+function Get-NodePath {
+    foreach ($cmd in @(Get-Command $Node -CommandType Application -All -ErrorAction SilentlyContinue)) {
         try {
-            $exe = & $cmd.Source -c 'import sys; print(sys.executable)' 2>$null
+            $exe = & $cmd.Source -p 'process.execPath' 2>$null
         } catch {
             continue
         }
@@ -126,16 +125,16 @@ function Set-TomlKey([System.Collections.Generic.List[string]]$Lines, [string]$T
     return $true
 }
 
-function Sync-Target($Dir, [string]$PythonPath) {
+function Sync-Target($Dir, [string]$NodePath) {
     $changed = [System.Collections.Generic.List[string]]::new()
 
-    # 1. statusline.py 복사본
+    # 1. statusline.mjs 복사본
     $copyDir = Join-Path $Dir.Path 'statusline'
-    $copy = Join-Path $copyDir 'statusline.py'
+    $copy = Join-Path $copyDir 'statusline.mjs'
     $srcBytes = [System.IO.File]::ReadAllBytes($script:Source)
     $sameCopy = (Test-Path -LiteralPath $copy -PathType Leaf) -and
         ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($copy)) -ceq [Convert]::ToBase64String($srcBytes))
-    if (-not $sameCopy) { $changed.Add("$($Dir.Shown)/statusline/statusline.py") }
+    if (-not $sameCopy) { $changed.Add("$($Dir.Shown)/statusline/statusline.mjs") }
 
     # 2. config.toml
     $configPath = Join-Path $Dir.Path 'config.toml'
@@ -153,10 +152,10 @@ function Sync-Target($Dir, [string]$PythonPath) {
     if ($body -ne '') { $lines.AddRange([string[]]$body.Split("`n")) }
 
     $scriptPath = ($copy.Replace('\', '/'))
-    $argList = "[$(ConvertTo-TomlString '-u'), $(ConvertTo-TomlString $scriptPath)]"
+    $argList = "[$(ConvertTo-TomlString $scriptPath)]"
     $edits = @(
         (Set-TomlKey $lines 'features' 'tui_extensions_statusline' 'true')
-        (Set-TomlKey $lines "mcp_servers.$($script:Server)" 'command' (ConvertTo-TomlString $PythonPath))
+        (Set-TomlKey $lines "mcp_servers.$($script:Server)" 'command' (ConvertTo-TomlString $NodePath))
         (Set-TomlKey $lines "mcp_servers.$($script:Server)" 'args' $argList)
         (Set-TomlKey $lines 'tui' 'status_line_provider' "{ server = $(ConvertTo-TomlString $script:Server), tool = `"statusline`" }")
     )
@@ -191,13 +190,13 @@ function Invoke-Main {
     if (-not $dirs.Count) { Write-Output '그대로'; return }
 
     Add-RegistryPath
-    $pythonPath = Get-PythonPath
-    if (-not $pythonPath) {
-        Write-Output "실패: $Python 을 실행하지 못했다 (Python 이 필요하다)"
+    $nodePath = Get-NodePath
+    if (-not $nodePath) {
+        Write-Output "실패: $Node 을 실행하지 못했다 (Node.js 가 필요하다)"
         return
     }
 
-    $results = @(foreach ($d in $dirs) { Sync-Target $d $pythonPath })
+    $results = @(foreach ($d in $dirs) { Sync-Target $d $nodePath })
     $failed = $results | Where-Object Status -EQ '실패' | Select-Object -First 1
     if ($failed) { Write-Output $failed.Message; return }
     $changed = @($results | Where-Object { $_.Status -in '다름', '바꿈' })
