@@ -51,7 +51,7 @@ description: 요구사항이나 기획서로 next-prompt-poteto와 poteto-loop�
 - 완료 조건 — 빈 배열이 든 파일로 `node cli.js count examples/empty.json`을 실행하면 표준 출력은 한 줄 `0`이고 종료 코드는 0이다.
 ```
 
-완료 기록은 구현 결과를 직접 검증한 세션이 쓴다. poteto-loop에서는 리드가, 프롬프트를 직접 붙여 넣은 실행에서는 그 세션이 쓴다. 예를 들어 G1의 상태를 완료로 바꾸고 `npm test`의 종료 코드와 `node cli.js count examples/two.json`의 실제 출력 및 종료 코드를 남긴다.
+완료 기록은 구현 결과를 직접 검증한 세션이 쓴다. poteto-loop에서는 회차 세션이, 프롬프트를 직접 붙여 넣은 실행에서는 그 세션이 쓴다. 예를 들어 G1의 상태를 완료로 바꾸고 `npm test`의 종료 코드와 `node cli.js count examples/two.json`의 실제 출력 및 종료 코드를 남긴다.
 
 ## 저장과 인계
 
